@@ -74,7 +74,7 @@ bonus = -2   # source d'analyse : évite de classer une analyse comme un événe
 
 [[sources]]
 nom = "France 24"
-url = "https://www.france24.com/fr/rss"
+url = "https://news.google.com/rss/search?q=site:france24.com/fr+when:1d&hl=fr&gl=FR&ceid=FR:fr"
 domaine = "GÉOPOLITIQUE"
 langue = "fr"
 remarque = "Audiovisuel public français"
