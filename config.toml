@@ -73,11 +73,11 @@ langue = "en"
 bonus = -2   # source d'analyse : évite de classer une analyse comme un événement
 
 [[sources]]
-nom = "France 24"
-url = "https://news.google.com/rss/search?q=site:france24.com/fr+when:1d&hl=fr&gl=FR&ceid=FR:fr"
+nom = "Euronews"
+url = "https://fr.euronews.com/rss"
 domaine = "GÉOPOLITIQUE"
 langue = "fr"
-remarque = "Audiovisuel public français"
+remarque = "Chaîne d'information européenne ; reprend aussi des dépêches AFP et AP"
 
 [[sources]]
 nom = "BBC World News"
