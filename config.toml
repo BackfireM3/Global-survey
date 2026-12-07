@@ -1,0 +1,1306 @@
+# ═══════════════════════════════════════════════════════════════════════
+#  VEILLE STRATÉGIQUE — onglet global + onglet « Intérêts français » — configuration
+#  C'est le seul fichier à modifier au quotidien. Aucune IA : tout est règles.
+#  Après modification : commit sur GitHub → la page se régénère au prochain cycle
+#  (ou tout de suite via Actions → Veille → Run workflow).
+# ═══════════════════════════════════════════════════════════════════════
+
+[general]
+titre = "VEILLE STRATÉGIQUE"
+# Titre de l'onglet « Intérêts français » (page zones.html)
+titre_fr = "INTÉRÊTS FRANÇAIS — THÉÂTRES D'INTÉRÊT DES ARMÉES"
+sous_titre = "Géopolitique · Défense · Sécurité · Cyber · BITD — sources ouvertes"
+fuseau = "Europe/Paris"
+# Heures de génération (doivent correspondre au cron du workflow).
+horaires = ["02:30", "06:30", "10:30", "14:30", "18:30", "22:30"]
+jours_conserves = 7          # profondeur du fil (jours)
+max_articles_par_source = 40
+verrou = true                # board chiffré (secret GitHub VEILLE_MDP) ; seuls les briefings partagés sont lisibles
+longueur_detail = 600        # texte joint aux articles commentés de la sélection
+longueur_extrait = 220       # caractères ; on ne publie que titre + court extrait + lien
+indexation_moteurs = false   # false = la page demande à Google & co. de ne pas l'indexer
+
+# ───────────────────────────────────────────────────────────────────────
+#  SOURCES  (vérifiées le 04/12/2026 — 31 sources)
+#  Critère de sélection : fiabilité factuelle d'abord (sources citées, erreurs corrigées),
+#  puis transparence sur la propriété et le financement. Écartés pour cette raison :
+#  Al Jazeera (financé par l'État du Qatar, factualité « mixte »), Middle East Eye
+#  (financement opaque), South China Morning Post (propriété Alibaba, indépendance
+#  éditoriale contestée). France 24 remplacé par Euronews : son site bloque les serveurs de GitHub.
+#  « remarque » s'affiche dans l'onglet SOURCES de la page.
+#  domaine = domaine par défaut ; des mots-clés peuvent en ajouter d'autres.
+#  bonus   = points ajoutés au score de gravité de chaque article (optionnel, peut être négatif).
+#            Les sources d'analyse (think tanks, revues) ont -2 : une analyse n'est pas un événement.
+#  filtre  = true pour les sources généralistes : un article n'est gardé que s'il contient un mot-clé
+#            de [domaines] ou déclenche une règle de gravité forte (poids ≥ 3). Écarte faits divers, sport, météo…
+#  Pour désactiver une source : mettre un # devant ses 4 lignes.
+# ───────────────────────────────────────────────────────────────────────
+
+# —— Géopolitique ——
+[[sources]]
+nom = "Le Grand Continent"
+url = "https://legrandcontinent.eu/fr/feed/"
+domaine = "GÉOPOLITIQUE"
+langue = "fr"
+bonus = -2   # source d'analyse : évite de classer une analyse comme un événement
+
+[[sources]]
+nom = "IRIS"
+url = "https://www.iris-france.org/feed/"
+domaine = "GÉOPOLITIQUE"
+langue = "fr"
+bonus = -2   # source d'analyse : évite de classer une analyse comme un événement
+
+[[sources]]
+nom = "Diploweb"
+url = "https://www.diploweb.com/spip.php?page=backend"
+domaine = "GÉOPOLITIQUE"
+langue = "fr"
+bonus = -2   # source d'analyse : évite de classer une analyse comme un événement
+
+[[sources]]
+nom = "ECFR"
+url = "https://ecfr.eu/feed/"
+domaine = "GÉOPOLITIQUE"
+langue = "en"
+bonus = -2   # source d'analyse : évite de classer une analyse comme un événement
+
+[[sources]]
+nom = "War on the Rocks"
+url = "https://warontherocks.com/feed/"
+domaine = "GÉOPOLITIQUE"
+langue = "en"
+bonus = -2   # source d'analyse : évite de classer une analyse comme un événement
+
+[[sources]]
+nom = "International Crisis Group"
+url = "https://www.crisisgroup.org/rss"
+domaine = "GÉOPOLITIQUE"
+langue = "en"
+bonus = -2   # source d'analyse : évite de classer une analyse comme un événement
+
+[[sources]]
+nom = "Euronews"
+url = "https://fr.euronews.com/rss"
+domaine = "GÉOPOLITIQUE"
+langue = "fr"
+remarque = "Chaîne d'information européenne ; reprend aussi des dépêches AFP et AP"
+filtre = true   # source généraliste : seuls les articles dans tes thématiques sont gardés
+
+[[sources]]
+nom = "BBC World News"
+url = "https://feeds.bbci.co.uk/news/world/rss.xml"
+domaine = "GÉOPOLITIQUE"
+langue = "en"
+remarque = "Audiovisuel public britannique"
+filtre = true   # source généraliste : seuls les articles dans tes thématiques sont gardés
+
+# Reuters n'a plus de flux RSS depuis 2020 : on passe par Google Actualités,
+# filtré sur reuters.com/world (dernières 24 h). Les liens ouvrent l'article Reuters.
+[[sources]]
+nom = "Reuters (via Google Actualités)"
+url = "https://news.google.com/rss/search?q=site:reuters.com/world+when:1d&hl=en-US&gl=US&ceid=US:en"
+domaine = "GÉOPOLITIQUE"
+langue = "en"
+remarque = "Agence de presse ; collecte indirecte (Google Actualités)"
+filtre = true   # source généraliste : seuls les articles dans tes thématiques sont gardés
+
+[[sources]]
+nom = "NPR – World"
+url = "https://feeds.npr.org/1004/rss.xml"
+domaine = "GÉOPOLITIQUE"
+langue = "en"
+filtre = true   # source généraliste : seuls les articles dans tes thématiques sont gardés
+remarque = "Radio publique américaine, rubrique internationale"
+
+# —— Chine / Indo-Pacifique ——
+[[sources]]
+nom = "BBC – Asia"
+url = "https://feeds.bbci.co.uk/news/world/asia/rss.xml"
+domaine = "GÉOPOLITIQUE"
+langue = "en"
+filtre = true   # source généraliste : seuls les articles dans tes thématiques sont gardés
+
+[[sources]]
+nom = "Lowy Institute – The Interpreter"
+url = "https://www.lowyinstitute.org/the-interpreter/rss.xml"
+domaine = "GÉOPOLITIQUE"
+langue = "en"
+remarque = "Think tank australien : analyses, pas de dépêches"
+bonus = -2   # source d'analyse : évite de classer une analyse comme un événement
+
+[[sources]]
+nom = "Asia Times"
+url = "https://asiatimes.com/feed/"
+domaine = "GÉOPOLITIQUE"
+langue = "en"
+remarque = "Basé à Hong Kong ; mélange d'informations et de tribunes"
+bonus = -2   # source d'analyse : évite de classer une analyse comme un événement
+
+# —— Moyen-Orient ——
+[[sources]]
+nom = "BBC – Middle East"
+url = "https://feeds.bbci.co.uk/news/world/middle_east/rss.xml"
+domaine = "GÉOPOLITIQUE"
+langue = "en"
+filtre = true   # source généraliste : seuls les articles dans tes thématiques sont gardés
+
+[[sources]]
+nom = "Al-Monitor"
+url = "https://www.al-monitor.com/rss"
+domaine = "GÉOPOLITIQUE"
+langue = "en"
+remarque = "Spécialiste Moyen-Orient, factualité élevée, légère orientation centre-gauche"
+
+# —— Défense / conflits ——
+[[sources]]
+nom = "Zone Militaire (Opex360)"
+url = "https://www.opex360.com/feed/"
+domaine = "DÉFENSE"
+langue = "fr"
+
+[[sources]]
+nom = "Theatrum Belli"
+url = "https://theatrum-belli.com/feed/"
+domaine = "DÉFENSE"
+langue = "fr"
+
+[[sources]]
+nom = "Areion24"
+url = "https://www.areion24.news/feed/"
+domaine = "DÉFENSE"
+langue = "fr"
+
+[[sources]]
+nom = "Defense One"
+url = "https://www.defenseone.com/rss/all/"
+domaine = "DÉFENSE"
+langue = "en"
+
+[[sources]]
+nom = "The Aviationist"
+url = "https://theaviationist.com/feed/"
+domaine = "DÉFENSE"
+langue = "en"
+
+[[sources]]
+nom = "Kyiv Independent"
+url = "https://kyivindependent.com/news-archive/rss/"
+domaine = "DÉFENSE"
+langue = "en"
+remarque = "Média ukrainien : bonne source de terrain, point de vue ukrainien"
+
+[[sources]]
+nom = "The War Zone"
+url = "https://www.twz.com/feed"
+domaine = "DÉFENSE"
+langue = "en"
+
+[[sources]]
+nom = "UK Defence Journal"
+url = "https://ukdefencejournal.org.uk/feed/"
+domaine = "DÉFENSE"
+langue = "en"
+
+# —— BITD / intelligence économique ——
+[[sources]]
+nom = "Forces Operations Blog"
+url = "https://www.forcesoperations.com/feed/"
+domaine = "BITD"
+langue = "fr"
+
+[[sources]]
+nom = "Portail de l'IE"
+url = "https://www.portail-ie.fr/feed/"
+domaine = "BITD"
+langue = "fr"
+
+# —— Sécurité / terrorisme / OSINT ——
+[[sources]]
+nom = "Long War Journal"
+url = "https://www.longwarjournal.org/feed"
+domaine = "SÉCURITÉ"
+langue = "en"
+remarque = "Factuel, mais édité par la FDD (think tank néoconservateur) : angle « guerre contre le terrorisme »"
+
+[[sources]]
+nom = "Bellingcat"
+url = "https://www.bellingcat.com/feed/"
+domaine = "SÉCURITÉ"
+langue = "en"
+
+# —— Cyber ——
+[[sources]]
+nom = "The Record"
+url = "https://therecord.media/feed"
+domaine = "CYBER"
+langue = "en"
+
+[[sources]]
+nom = "BleepingComputer"
+url = "https://www.bleepingcomputer.com/feed/"
+domaine = "CYBER"
+langue = "en"
+
+[[sources]]
+nom = "SecurityWeek"
+url = "https://www.securityweek.com/feed/"
+domaine = "CYBER"
+langue = "en"
+
+[[sources]]
+nom = "ZATAZ"
+url = "https://www.zataz.com/feed/"
+domaine = "CYBER"
+langue = "fr"
+
+# —— Sécurité maritime ——
+[[sources]]
+nom = "gCaptain"
+url = "https://gcaptain.com/feed/"
+domaine = "DÉFENSE"
+langue = "en"
+filtre = true
+remarque = "Actualité maritime, dont sécurité des routes (mer Rouge, Ormuz)"
+
+[[sources]]
+nom = "The Maritime Executive"
+url = "https://www.maritime-executive.com/articles.rss"
+domaine = "DÉFENSE"
+langue = "en"
+filtre = true
+remarque = "Actualité maritime, dont sécurité et marines"
+
+
+# ───────────────────────────────────────────────────────────────────────
+#  COMPTES OSINT (Bluesky : flux RSS publics, sans compte ni API).
+#  X / Twitter n'offre plus d'accès gratuit en lecture : ces analystes y publient aussi.
+#  Publications non éditées → filtre de pertinence, bonus -1, à recouper.
+# ───────────────────────────────────────────────────────────────────────
+[[sources]]
+nom = "GeoConfirmed (Bluesky)"
+url = "https://bsky.app/profile/geoconfirmed.org/rss"
+domaine = "DÉFENSE"
+langue = "en"
+reseau = true
+filtre = true
+bonus = -1
+remarque = "Collectif de géolocalisation de vidéos de conflit (Ukraine, Proche-Orient, Afrique) ; méthode publique, publications non éditées"
+
+[[sources]]
+nom = "ISW – Institute for the Study of War (Bluesky)"
+url = "https://bsky.app/profile/thestudyofwar.bsky.social/rss"
+domaine = "DÉFENSE"
+langue = "en"
+reseau = true
+filtre = true
+bonus = -1
+remarque = "Think tank américain : cartes et évaluations quotidiennes du front ; ligne pro-ukrainienne assumée"
+
+[[sources]]
+nom = "Michael Kofman (Bluesky)"
+url = "https://bsky.app/profile/michaelkofman.bsky.social/rss"
+domaine = "DÉFENSE"
+langue = "en"
+reseau = true
+filtre = true
+bonus = -1
+remarque = "Analyste militaire (Carnegie), spécialiste des armées russe et ukrainienne ; avis personnels"
+
+[[sources]]
+nom = "H I Sutton – Covert Shores (Bluesky)"
+url = "https://bsky.app/profile/covertshores.bsky.social/rss"
+domaine = "DÉFENSE"
+langue = "en"
+reseau = true
+filtre = true
+bonus = -1
+remarque = "Analyste naval indépendant : sous-marins, guerre navale, imagerie satellite"
+
+[[sources]]
+nom = "Brady Africk (Bluesky)"
+url = "https://bsky.app/profile/bradyafr.bsky.social/rss"
+domaine = "DÉFENSE"
+langue = "en"
+reseau = true
+filtre = true
+bonus = -1
+remarque = "Imagerie satellite (AEI) : bases, chantiers navals, installations militaires"
+
+# —— Sources locales : alimentent UNIQUEMENT la page « Zones FR » ——
+# territoire = territoire par défaut de leurs articles ; local = true active le badge de corroboration.
+[[sources]]
+nom = "Les Nouvelles Calédoniennes"
+url = "https://www.lnc.nc/rss.xml"
+domaine = "GÉOPOLITIQUE"
+langue = "fr"
+local = true
+zones_fr_seulement = true
+filtre = true
+territoire = "Nouvelle-Calédonie"
+remarque = "Quotidien de Nouméa"
+
+[[sources]]
+nom = "Tahiti Infos"
+url = "https://www.tahiti-infos.com/xml/syndication.rss"
+domaine = "GÉOPOLITIQUE"
+langue = "fr"
+local = true
+zones_fr_seulement = true
+filtre = true
+territoire = "Polynésie / Wallis"
+remarque = "Média d'information de Polynésie française"
+
+[[sources]]
+nom = "Le Journal de Mayotte"
+url = "https://lejournaldemayotte.yt/feed/"
+domaine = "GÉOPOLITIQUE"
+langue = "fr"
+local = true
+zones_fr_seulement = true
+filtre = true
+territoire = "La Réunion / Mayotte"
+remarque = "Média d'information de Mayotte"
+
+[[sources]]
+nom = "Outremers360"
+url = "https://api.outremers360.com/rss/fil-info.xml"
+domaine = "GÉOPOLITIQUE"
+langue = "fr"
+local = true
+zones_fr_seulement = true
+filtre = true
+remarque = "Actualité de l'ensemble des outre-mer"
+
+[[sources]]
+nom = "La Nation (Djibouti)"
+url = "https://www.lanation.dj/feed/"
+domaine = "GÉOPOLITIQUE"
+langue = "fr"
+local = true
+zones_fr_seulement = true
+filtre = true
+territoire = "Djibouti / Bab-el-Mandeb"
+bonus = -1
+remarque = "Média d'État : reflète la position officielle, pas une source indépendante (RSF : aucun média indépendant dans le pays)"
+
+[[sources]]
+nom = "Studio Tamani (Mali)"
+url = "https://www.studiotamani.org/feed/"
+domaine = "GÉOPOLITIQUE"
+langue = "fr"
+local = true
+zones_fr_seulement = true
+filtre = true
+territoire = "Sahel (Mali, Niger, Burkina)"
+remarque = "Radio d'information indépendante basée au Mali"
+
+# —— EN RÉSERVE ——
+# Le CERT-FR (ANSSI) liste ces flux sur https://cert.cyber.gouv.fr/flux-rss/
+# mais ils répondaient « 404 » le 03/12/2026 (migration du site en cours ?).
+# Retire les # quand ils remarchent : les alertes CERT-FR = failles activement exploitées.
+# [[sources]]
+# nom = "CERT-FR alertes"
+# url = "https://cert.cyber.gouv.fr/alerte/feed/"
+# domaine = "CYBER"
+# langue = "fr"
+# bonus = 4
+#
+# [[sources]]
+# nom = "CERT-FR menaces (CTI)"
+# url = "https://cert.cyber.gouv.fr/cti/feed/"
+# domaine = "CYBER"
+# langue = "fr"
+# bonus = 2
+
+# ───────────────────────────────────────────────────────────────────────
+#  DOMAINES — un article reçoit le domaine de sa source + ceux dont il
+#  contient un mot-clé (titre ou extrait).
+#  Les mots sont insensibles à la casse et aux accents.
+#  Un mot finissant par "-" est un préfixe (ex. "cve-" attrape CVE-2026-1234).
+# ───────────────────────────────────────────────────────────────────────
+[domaines]
+"GÉOPOLITIQUE" = ["guerre", "war", "conflit", "conflict", "crise diplomatique", "diplomatie", "diplomacy", "diplomatique", "sommet", "summit", "élection", "election",
+  "sanctions", "traité", "treaty", "ambassade", "embassy", "onu", "conseil de sécurité", "security council",
+  "négociations", "negotiations", "pourparlers", "talks", "accord de paix", "peace deal", "union européenne",
+  "european union", "géopolitique", "geopolitics", "souveraineté", "sovereignty"]
+"DÉFENSE" = ["armée", "armées", "army", "navy", "marine nationale", "air force", "armée de l'air", "militaire",
+  "military", "frégate", "frigate", "sous-marin", "submarine", "porte-avions", "aircraft carrier", "char d'assaut", "chars", "battle tank",
+  "rafale", "f-35", "drone", "drones", "missile", "missiles", "otan", "nato", "défense", "defense", "defence",
+  "troops", "soldats", "soldiers", "état-major", "pentagon", "pentagone", "frontline", "ligne de front", "offensive"]
+"BITD" = ["bitd", "industrie de défense", "industrie de l'armement", "defense industry", "defence industry",
+  "arms industry", "dga", "naval group", "thales", "safran", "dassault", "knds", "nexter", "mbda", "arquus",
+  "airbus defence", "rheinmetall", "leonardo", "saab", "bae systems", "lockheed", "raytheon", "rtx", "northrop",
+  "general dynamics", "munitions", "ammunition", "économie de guerre", "war economy", "exportations d'armes",
+  "arms exports", "arms deal", "contrat d'armement", "loi de programmation militaire", "lpm",
+  "intelligence économique", "souveraineté industrielle"]
+"SÉCURITÉ" = ["terrorisme", "terrorism", "terroriste", "terrorist", "attentat", "djihadiste", "jihadist",
+  "état islamique", "islamic state", "isis", "al-qaïda", "al-qaeda", "jnim", "renseignement", "intelligence agency",
+  "espionnage", "espionage", "espion", "spy", "sabotage", "ingérence", "interference", "crime organisé",
+  "organized crime", "narcotrafic", "cartel", "otage", "hostage", "radicalisation", "dgsi", "dgse"]
+"CYBER" = ["cyber", "cyberattaque", "cyberattack", "ransomware", "rançongiciel", "malware", "logiciel malveillant",
+  "hacker", "hackers", "piratage", "piraté", "hacked", "vulnérabilité", "vulnerability", "faille", "cve-",
+  "phishing", "hameçonnage", "ddos", "apt", "zero-day", "0-day", "fuite de données", "data breach", "botnet",
+  "anssi", "cert-fr", "cisa"]
+
+# ───────────────────────────────────────────────────────────────────────
+#  GRADATION — chaque règle trouvée ajoute ses points (une fois par règle).
+#  Trouvée dans le TITRE = points pleins ; seulement dans l'EXTRAIT = moitié.
+#  + corroboration : +1,5 par source supplémentaire relatant le même fait (max +4,5)
+#  + bonus de la source + bonus de la liste de surveillance.
+# ───────────────────────────────────────────────────────────────────────
+[niveaux]
+critique = 8.0   # N4 — score ≥ 8
+eleve = 5.0      # N3 — score ≥ 5
+modere = 2.5     # N2 — score ≥ 2,5
+                 # N1 INFO — en dessous
+
+[[regles]]
+nom = "Conflit majeur / stratégique"
+poids = 6
+mots = ["arme nucléaire", "frappe nucléaire", "nuclear weapon", "nuclear strike", "missile balistique",
+  "ballistic missile", "missile hypersonique", "hypersonic missile", "missile de croisière", "cruise missile",
+  "déclaration de guerre", "declares war", "declaration of war", "invasion", "invades",
+  "coup d'état", "coup d'etat", "putsch", "coup attempt", "tentative de coup", "loi martiale", "martial law",
+  "mobilisation générale", "general mobilization", "article 5", "état de guerre"]
+
+[[regles]]
+nom = "Attentat / violence de masse"
+poids = 6
+mots = ["attentat", "attaque terroriste", "terror attack", "terrorist attack", "suicide bomber", "kamikaze",
+  "fusillade", "mass shooting", "prise d'otages", "hostage-taking", "taken hostage", "assassinat",
+  "assassination", "massacre", "génocide", "genocide"]
+
+[[regles]]
+nom = "Cyber majeur"
+poids = 5
+mots = ["zero-day", "0-day", "exploited in the wild", "actively exploited", "activement exploitée",
+  "exploitation active", "supply chain attack", "attaque de la chaîne d'approvisionnement", "wiper",
+  "infrastructure critique", "critical infrastructure", "infrastructures critiques", "blackout",
+  "state-sponsored", "étatique", "apt"]
+
+[[regles]]
+nom = "Combats / frappes"
+poids = 3
+mots = ["frappe", "frappes", "airstrike", "airstrikes", "missile strike", "drone strike", "bombardement",
+  "bombardements", "bombing", "shelling", "pilonnage", "offensive", "contre-offensive", "counteroffensive",
+  "attaque de drones", "drone attack", "missile", "missiles", "escalade", "escalation", "incursion",
+  "violation de l'espace aérien", "airspace violation", "sabotage", "explosion", "abattu", "shot down",
+  "intercepté", "intercepted", "combats", "fighting", "clashes", "affrontements"]
+
+[[regles]]
+nom = "Pertes humaines"
+poids = 2.5
+mots = ["tués", "tuées", "morts", "mort", "killed", "kills", "kill", "dead", "deaths", "victimes", "casualties",
+  "blessés", "wounded", "injured", "bilan"]
+
+[[regles]]
+nom = "Cyberattaque"
+poids = 3
+mots = ["ransomware", "rançongiciel", "cyberattaque", "cyberattack", "cyber attack", "data breach",
+  "fuite de données", "piratage", "hacked", "breach", "ddos", "malware", "backdoor", "porte dérobée",
+  "espionnage", "espionage", "cve-", "critical vulnerability", "vulnérabilité critique", "faille critique"]
+
+[[regles]]
+nom = "Tension / posture"
+poids = 2
+mots = ["sanctions", "ultimatum", "menace", "menaces", "threat", "threatens", "tensions", "exercice militaire",
+  "military exercise", "military drills", "manœuvres", "déploiement", "déploie", "déployé", "déployée", "déployés", "deployment",
+  "deploys", "deployed", "ingérence",
+  "interference", "désinformation", "disinformation", "cessez-le-feu", "ceasefire", "riposte", "retaliation",
+  "mobilisation", "mobilization", "seized", "seizes", "saisi", "arraisonné", "arraisonne", "alerte", "alert", "état d'urgence", "state of emergency"]
+
+[[regles]]
+nom = "Industrie / capacités"
+poids = 1
+mots = ["contrat", "contract", "commande", "livraison", "delivery", "budget", "programme", "acquisition",
+  "exportation", "export", "production", "usine", "appel d'offres", "tender", "lpm"]
+
+[[regles]]
+nom = "Cible sensible"
+poids = 2
+mots = ["hôpital", "hôpitaux", "hospital", "hospitals", "centrale nucléaire", "nuclear plant", "nuclear power plant",
+  "aéroport", "airport", "ministère", "ministry", "gouvernement", "government", "ambassade", "embassy",
+  "école", "school", "civils", "civilians", "réseau électrique", "power grid", "énergie", "energy",
+  "câble sous-marin", "undersea cable", "subsea cable", "port", "pipeline", "gazoduc", "base militaire", "military base"]
+
+# Règle négative : fait baisser le score des sujets hors périmètre.
+[[regles]]
+nom = "Hors périmètre"
+poids = -6
+mots = ["football", "ligue des champions", "champions league", "match", "tennis", "rugby", "box-office",
+  "horoscope", "célébrité", "celebrity", "jeu vidéo", "video game", "soldes", "black friday"]
+
+# Mots ambigus : +3 (comme « Combats / frappes ») seulement si le titre les contient ET qu'une zone
+# stratégique est citée. Évite « heart attack » ou « strikes » (grèves).
+[attaques]
+mots = ["attack", "attacks", "attacked", "attaque", "attaques", "strikes", "gunmen"]
+
+# Bilan chiffré dans le TITRE d'une attaque (pas d'un accident) : [tués minimum, points]. Un seul palier compte.
+[bilan_humain]
+paliers = [[5, 1.5], [10, 3], [50, 5]]
+
+# PLAFONDS — un titre contenant un de ces mots ne peut pas dépasser niveau_max,
+# sauf s'il contient aussi un mot de « sauf ». L'article reste sur la page.
+[[plafonds]]
+nom = "commémoration"
+niveau_max = 1
+mots = ["anniversary", "anniversaire", "commémoration", "commémore", "commemorate", "commemorates", "hommage",
+  "memorial", "to honour", "to honor"]
+sauf = ["attacked", "attaqué", "attaquée", "tués", "explosion", "during", "pendant"]
+
+[[plafonds]]
+nom = "fêtes"
+niveau_max = 1
+mots = ["père noël", "pères noël", "santa claus", "marché de noël", "christmas market", "carnaval", "carnival"]
+sauf = ["attaque", "attack", "attentat", "tué", "tués", "killed", "morts", "fusillade", "shooting", "explosion", "voiture-bélier"]
+
+[[plafonds]]
+nom = "histoire"
+niveau_max = 1
+mots = []
+motif = '^(?:[a-z-]+ )?(?:1[0-8]\d\d|19[0-7]\d)(?:-\d{4})?\s*:'   # « 1741-1742 : Prague… »
+
+[[plafonds]]
+nom = "météo / climat"
+niveau_max = 1
+mots = ["el niño", "la niña", "vortex polaire", "polar vortex", "canicule", "heatwave", "changement climatique", "climate change"]
+sauf = ["tués", "killed", "missile"]
+
+[[plafonds]]
+nom = "matériel / programme"
+niveau_max = 2
+mots = ["manufacturer", "delivery", "livraison", "contrat", "contract", "commande", "prototype", "projet de développer",
+  "expected to receive", "upgraded", "payment ban"]
+sauf = ["killed", "kills", "tués", "attack", "attaque", "frappe", "frappes", "strike", "strikes", "launches"]
+
+# ───────────────────────────────────────────────────────────────────────
+#  LISTE DE SURVEILLANCE — tes priorités : +2 au score et surlignage.
+# ───────────────────────────────────────────────────────────────────────
+[surveillance]
+bonus = 2
+mots = ["france", "français", "armées françaises", "rafale", "naval group", "dga", "lpm", "otan", "nato",
+  "sahel", "mer rouge", "red sea", "taïwan", "taiwan", "ukraine", "outre-mer", "nouvelle-calédonie"]
+
+# ───────────────────────────────────────────────────────────────────────
+#  ÉTAT DE VEILLE GLOBAL (bandeau en haut de page), calculé sur 24 h.
+# ───────────────────────────────────────────────────────────────────────
+[etat]
+# État global sur 5 crans : CALME · HABITUEL · SOUTENU · TENDU · CRISE.
+# Indice 24 h = 4 × N4 + 2 × N3 + 0,5 × N2 + 0,1 × N1, comparé à sa moyenne quotidienne
+# des 6 jours précédents (rapport). Ex. : rapport 1,3 = 30 % d'activité grave de plus que d'habitude.
+libelles = ["CALME", "HABITUEL", "SOUTENU", "TENDU", "CRISE"]
+seuils_ratio = [0.7, 1.2, 1.6, 2.2]   # rapport < 0,7 → CALME ; ≥ 0,7 HABITUEL ; ≥ 1,2 SOUTENU ; ≥ 1,6 TENDU ; ≥ 2,2 CRISE
+seuils_absolus = [5, 15, 30, 50]       # utilisés tant que l'historique est trop faible (moyenne < base_minimale)
+base_minimale = 3
+jours_calibrage = 2                    # jours complets d'historique exigés avant d'afficher un état
+crise_min_critiques = 3                # CRISE exige en plus au moins 3 événements N4 en 24 h
+
+# ───────────────────────────────────────────────────────────────────────
+#  INDICATEURS EXTERNES — une valeur lue sur une page publique à chaque génération
+#  (affichée en tête de page et dans l'onglet SOURCES ; aucun effet sur le classement).
+# ───────────────────────────────────────────────────────────────────────
+[[indicateur]]
+nom = "Pentagon Pizza Index (PizzINT)"
+court = "PIZZINT"
+url = "https://www.pizzint.watch/"
+motif = 'DOUGHCON\s*(?:<[^>]*>\s*)*([1-5])'   # niveau « DOUGHCON » affiché sur la page
+affichage = "DOUGHCON {v}"
+remarque = "Indicateur folklorique OSINT : affluence des pizzerias proches du Pentagone (5 = calme, 1 = maximum). Valeur prédictive non démontrée : curiosité, pas un signal."
+[indicateur.libelles]
+"5" = "FADE OUT"
+"4" = "DOUBLE TAKE"
+"3" = "ROUND HOUSE"
+"2" = "FAST PACE"
+"1" = "COCKED PISTOL"
+
+# ───────────────────────────────────────────────────────────────────────
+#  ZONES — pour le classement « zones les plus citées » du rapport 24 h.
+# ───────────────────────────────────────────────────────────────────────
+[zones]
+"Ukraine" = ["ukraine", "ukrainien", "ukrainienne", "ukrainian", "kyiv", "kiev", "kharkiv", "odessa", "odesa",
+  "donbas", "donbass", "zaporijia", "zaporizhzhia", "crimée", "crimea", "kherson"]
+"Russie" = ["russie", "russe", "russes", "russia", "russian", "moscou", "moscow", "kremlin"]
+"Israël / Gaza / Liban" = ["israël", "israel", "israélien", "israeli", "gaza", "hamas", "hezbollah", "liban",
+  "lebanon", "cisjordanie", "west bank"]
+"Syrie / Irak" = ["syrie", "syria", "syrian", "damas", "damascus", "irak", "iraq", "kurdistan", "bagdad", "baghdad"]
+"Iran" = ["iran", "iranien", "iranian", "téhéran", "tehran"]
+"Yémen / mer Rouge / Golfe" = ["yémen", "yemen", "houthis", "houthi", "mer rouge", "red sea", "golfe persique",
+  "persian gulf", "ormuz", "hormuz", "arabie saoudite", "saudi"]
+"Chine" = ["chine", "chinois", "chinoise", "china", "chinese", "pékin", "beijing", "pla", "apl"]
+"Taïwan / Indo-Pacifique" = ["taïwan", "taiwan", "pacifique", "pacific", "asean", "corée du sud", "south korea", "mer de chine", "south china sea", "philippines", "japon",
+  "japan", "indo-pacifique", "indo-pacific", "australie", "australia"]
+"Corée du Nord" = ["corée du nord", "north korea", "pyongyang", "nord-coréen", "north korean"]
+"Sahel / Afrique de l'Ouest" = ["sahel", "mali", "niger", "burkina", "jnim", "tchad", "chad", "africa corps",
+  "wagner", "sénégal", "senegal", "bénin", "benin", "nigeria"]
+"Afrique de l'Est / centrale" = ["soudan", "sudan", "rdc", "drc", "congo", "éthiopie", "ethiopia", "somalie",
+  "somalia", "shebab", "al-shabaab", "érythrée", "eritrea"]
+"Libye / Maghreb" = ["libye", "libya", "algérie", "algeria", "maroc", "morocco", "tunisie", "tunisia"]
+"Caucase" = ["arménie", "armenia", "azerbaïdjan", "azerbaijan", "haut-karabakh", "karabakh"]
+"Balkans" = ["serbie", "serbia", "kosovo", "bosnie", "bosnia"]
+"Baltique / Arctique / Nord" = ["baltique", "baltic", "estonie", "estonia", "lettonie", "latvia", "lituanie",
+  "lithuania", "arctique", "arctic", "groenland", "greenland", "finlande", "finland", "kaliningrad"]
+"Biélorussie / Moldavie" = ["biélorussie", "belarus", "moldavie", "moldova", "transnistrie", "transnistria"]
+"États-Unis" = ["états-unis", "united states", "washington", "pentagon", "pentagone", "maison blanche",
+  "white house"]
+"France" = ["france", "français", "française", "armées françaises", "élysée", "elysee", "outre-mer",
+  "nouvelle-calédonie"]
+"Union européenne" = ["union européenne", "european union", "commission européenne", "european commission",
+  "bruxelles", "brussels"]
+"OTAN" = ["otan", "nato"]
+"Inde / Pakistan" = ["inde", "india", "indian", "pakistan", "cachemire", "kashmir"]
+"Afghanistan" = ["afghanistan", "taliban", "talibans"]
+"Amérique latine" = ["venezuela", "colombie", "colombia", "mexique", "mexico", "haïti", "haiti", "cuba",
+  "brésil", "brazil"]
+
+# ═══════════════════════════════════════════════════════════════════════
+#  THÉÂTRES D'INTÉRÊT DES ARMÉES FRANÇAISES
+#  Un article entre dans le tableau de bord s'il cite un secteur ci-dessous ET s'il relève
+#  de la défense / sécurité (un type d'événement, un mot-clé défense/sécurité/cyber/BITD,
+#  ou une mention des forces françaises). Les faits divers sont écartés.
+#  role = "cœur" (présence ou engagement français) ou "connexe" (zone dont l'évolution
+#  affecte le cœur). outre_mer = true : critères plus stricts (pas de faits divers locaux).
+#  Dispositifs : sources publiques (ministère des Armées, 2025-2026) — à mettre à jour au besoin.
+# ═══════════════════════════════════════════════════════════════════════
+
+[[theatre]]
+nom = "CORNE DE L'AFRIQUE & MER ROUGE"
+court = "CORNE / MER ROUGE"
+dispositif = "FFDj (~1 450 militaires, Djibouti) ; EUNAVFOR Aspides (frégates, mer Rouge) ; EUNAVFOR Atalante (océan Indien)"
+
+[[theatre]]
+nom = "GOLFE & OCÉAN INDIEN"
+court = "GOLFE / OCÉAN INDIEN"
+dispositif = "FFEAU (~750, Abou Dhabi) ; FAZSOI (La Réunion, Mayotte) ; présence navale dans la zone d'Ormuz"
+
+[[theatre]]
+nom = "BANDE SAHÉLO-SAHARIENNE & AFRIQUE DE L'OUEST"
+court = "BSS / AFRIQUE DE L'OUEST"
+dispositif = "Plus de base permanente au Sahel ; coopération avec la Côte d'Ivoire (exercices TANDEM) ; zone d'extension jihadiste vers le golfe de Guinée"
+
+[[theatre]]
+nom = "AFRIQUE CENTRALE & GOLFE DE GUINÉE"
+court = "AFR. CENTRALE / G. GUINÉE"
+dispositif = "Détachement de liaison interarmées au Gabon (DLIA-G) ; mission Corymbe (golfe de Guinée) ; retrait du Tchad en 2025"
+
+[[theatre]]
+nom = "MAGHREB & LIBYE"
+court = "MAGHREB / LIBYE"
+dispositif = "Coopérations bilatérales et exercices (Maroc) ; enjeux migratoires et flux d'armes vers le Sahel"
+
+[[theatre]]
+nom = "LEVANT & MÉDITERRANÉE ORIENTALE"
+court = "LEVANT / MÉDIT. OR."
+dispositif = "Daman / FINUL (~700, Liban) ; Chammal (~950, Irak et Levant) ; partenariat avec les forces armées libanaises ; EUNAVFOR Irini (Méditerranée)"
+
+[[theatre]]
+nom = "FLANC EST DE L'OTAN, UKRAINE & BALKANS"
+court = "FLANC EST / UKRAINE"
+dispositif = "Aigle (Roumanie), Lynx (Estonie), Gerfaut (Pologne), police du ciel ; soutien militaire à l'Ukraine ; EUFOR Althea (Bosnie)"
+
+[[theatre]]
+nom = "INDO-PACIFIQUE"
+court = "INDO-PACIFIQUE"
+dispositif = "FANC (Nouvelle-Calédonie), FAPF (Polynésie française) ; déploiements de la Marine (mission Jeanne d'Arc)"
+
+[[theatre]]
+nom = "ATLANTIQUE, CARAÏBES & GUYANE"
+court = "ATLANTIQUE / CARAÏBES"
+dispositif = "FAA (Antilles), FAG (Guyane, opérations Harpie et Titan, protection du centre spatial) ; Saint-Pierre-et-Miquelon"
+
+[[theatre]]
+nom = "ARCTIQUE & ATLANTIQUE NORD"
+court = "ARCTIQUE / ATL. NORD"
+dispositif = "Pas de déploiement permanent ; exercices et patrouilles avec l'OTAN ; surveillance des sous-marins et des câbles"
+
+# ——————————————————— Corne de l'Afrique & mer Rouge ———————————————————
+[[secteur]]
+nom = "Djibouti"
+theatre = "CORNE DE L'AFRIQUE & MER ROUGE"
+role = "cœur"
+position = [11.6, 43.1]
+mots = ["djibouti", "djiboutien", "djiboutian", "ffdj", "bab-el-mandeb", "bab el-mandeb", "bab al-mandab"]
+
+[[secteur]]
+nom = "Somalie / Somaliland"
+theatre = "CORNE DE L'AFRIQUE & MER ROUGE"
+role = "connexe"
+position = [6.0, 46.5]
+mots = ["somalie", "somalia", "somali", "somaliland", "puntland", "mogadiscio", "mogadishu", "berbera", "al-shabaab", "al shabaab", "shebab", "aussom", "atmis"]
+
+[[secteur]]
+nom = "Éthiopie / Érythrée"
+theatre = "CORNE DE L'AFRIQUE & MER ROUGE"
+role = "connexe"
+position = [11.0, 39.0]
+mots = ["éthiopie", "ethiopia", "éthiopien", "ethiopian", "addis-abeba", "addis ababa", "tigré", "tigray", "amhara", "fano", "érythrée", "eritrea", "érythréen", "eritrean", "asmara", "assab"]
+
+[[secteur]]
+nom = "Yémen / Houthis"
+theatre = "CORNE DE L'AFRIQUE & MER ROUGE"
+role = "connexe"
+position = [15.5, 45.0]
+mots = ["yémen", "yemen", "yéménite", "yemeni", "houthi", "houthis", "ansar allah", "sanaa", "hodeïda", "hodeida", "hodeidah"]
+
+[[secteur]]
+nom = "Mer Rouge / Suez"
+theatre = "CORNE DE L'AFRIQUE & MER ROUGE"
+role = "connexe"
+position = [21.0, 38.0]
+mots = ["mer rouge", "red sea", "aspides", "canal de suez", "suez canal", "port-soudan", "port sudan"]
+
+[[secteur]]
+nom = "Soudan"
+theatre = "CORNE DE L'AFRIQUE & MER ROUGE"
+role = "connexe"
+position = [14.5, 31.0]
+mots = ["soudan", "sudan", "soudanais", "sudanese", "khartoum", "darfour", "darfur", "el-fasher", "el fasher", "nyala", "kordofan", "forces de soutien rapide", "rapid support forces"]
+
+[[secteur]]
+nom = "Golfe d'Aden / piraterie"
+theatre = "CORNE DE L'AFRIQUE & MER ROUGE"
+role = "connexe"
+position = [12.8, 49.5]
+mots = ["golfe d'aden", "gulf of aden", "atalante", "atalanta", "piraterie", "piracy", "pirates somaliens", "somali pirates"]
+
+# ——————————————————— Golfe & océan Indien ———————————————————
+[[secteur]]
+nom = "Émirats arabes unis"
+theatre = "GOLFE & OCÉAN INDIEN"
+role = "cœur"
+position = [24.4, 54.4]
+mots = ["abou dhabi", "abu dhabi", "émirats arabes unis", "united arab emirates", "émirien", "emirati", "ffeau", "dubaï", "dubai"]
+
+[[secteur]]
+nom = "La Réunion"
+theatre = "GOLFE & OCÉAN INDIEN"
+role = "cœur"
+outre_mer = true
+position = [-21.1, 55.5]
+mots = ["la réunion", "île de la réunion", "reunion island", "fazsoi", "îles éparses", "iles eparses", "kerguelen", "taaf"]
+
+[[secteur]]
+nom = "Mayotte"
+theatre = "GOLFE & OCÉAN INDIEN"
+role = "cœur"
+outre_mer = true
+position = [-12.8, 45.2]
+mots = ["mayotte", "mahorais", "mamoudzou"]
+
+[[secteur]]
+nom = "Iran"
+theatre = "GOLFE & OCÉAN INDIEN"
+role = "connexe"
+position = [32.5, 54.0]
+mots = ["iran", "iranien", "iranienne", "iranian", "téhéran", "tehran", "gardiens de la révolution", "pasdaran", "irgc", "revolutionary guards"]
+
+[[secteur]]
+nom = "Détroit d'Ormuz"
+theatre = "GOLFE & OCÉAN INDIEN"
+role = "connexe"
+position = [26.6, 56.5]
+mots = ["ormuz", "hormuz", "agenor", "emasoh", "golfe d'oman", "gulf of oman"]
+
+[[secteur]]
+nom = "Péninsule arabique"
+theatre = "GOLFE & OCÉAN INDIEN"
+role = "connexe"
+position = [23.5, 46.0]
+mots = ["arabie saoudite", "saudi arabia", "saoudien", "saudi", "qatar", "qatari", "bahreïn", "bahrain", "koweït", "kuwait", "oman", "omanais", "omani"]
+
+[[secteur]]
+nom = "Mozambique (Cabo Delgado)"
+theatre = "GOLFE & OCÉAN INDIEN"
+role = "connexe"
+position = [-12.5, 40.0]
+mots = ["mozambique", "cabo delgado", "mozambique lng"]
+
+[[secteur]]
+nom = "Comores / Madagascar / Maurice"
+theatre = "GOLFE & OCÉAN INDIEN"
+role = "connexe"
+position = [-18.0, 46.5]
+mots = ["comores", "comoros", "comorien", "madagascar", "malgache", "malagasy", "antananarivo", "seychelles", "île maurice", "mauritius", "chagos", "diego garcia"]
+
+# ——————————————————— Bande sahélo-saharienne & Afrique de l'Ouest ———————————————————
+[[secteur]]
+nom = "Côte d'Ivoire"
+theatre = "BANDE SAHÉLO-SAHARIENNE & AFRIQUE DE L'OUEST"
+role = "cœur"
+position = [7.5, -5.5]
+mots = ["côte d'ivoire", "cote d'ivoire", "ivory coast", "ivoirien", "ivoirienne", "ivorian", "abidjan", "port-bouët", "yamoussoukro", "ffci"]
+
+[[secteur]]
+nom = "Sénégal / Mauritanie"
+theatre = "BANDE SAHÉLO-SAHARIENNE & AFRIQUE DE L'OUEST"
+role = "connexe"
+position = [16.5, -14.0]
+mots = ["sénégal", "senegal", "sénégalais", "senegalese", "dakar", "mauritanie", "mauritania", "mauritanien", "nouakchott"]
+
+[[secteur]]
+nom = "Mali"
+theatre = "BANDE SAHÉLO-SAHARIENNE & AFRIQUE DE L'OUEST"
+role = "connexe"
+position = [17.0, -3.0]
+mots = ["mali", "malien", "malienne", "malian", "bamako", "gao", "kidal", "tombouctou", "timbuktu", "ménaka", "menaka", "mopti", "kayes"]
+
+[[secteur]]
+nom = "Burkina Faso"
+theatre = "BANDE SAHÉLO-SAHARIENNE & AFRIQUE DE L'OUEST"
+role = "connexe"
+position = [12.3, -1.5]
+mots = ["burkina", "burkinabè", "burkinabe", "ouagadougou", "djibo"]
+
+[[secteur]]
+nom = "Niger"
+theatre = "BANDE SAHÉLO-SAHARIENNE & AFRIQUE DE L'OUEST"
+role = "connexe"
+position = [16.0, 9.0]
+mots = ["niger", "nigérien", "nigerien", "niamey", "tillabéri", "tillaberi", "tahoua", "agadez", "arlit"]
+
+[[secteur]]
+nom = "Sahel (acteurs armés)"
+theatre = "BANDE SAHÉLO-SAHARIENNE & AFRIQUE DE L'OUEST"
+role = "connexe"
+position = [20.0, 2.0]
+mots = ["sahel", "sahélien", "sahelian", "sahélo-saharienne", "jnim", "eigs", "état islamique au sahel", "islamic state sahel", "alliance des états du sahel", "alliance of sahel states", "africa corps", "wagner"]
+
+[[secteur]]
+nom = "Bénin / Togo (nord)"
+theatre = "BANDE SAHÉLO-SAHARIENNE & AFRIQUE DE L'OUEST"
+role = "connexe"
+position = [10.5, 1.5]
+mots = ["bénin", "benin", "béninois", "beninese", "cotonou", "togo", "togolais", "togolese", "lomé", "parc w", "pendjari"]
+
+[[secteur]]
+nom = "Guinée / Ghana"
+theatre = "BANDE SAHÉLO-SAHARIENNE & AFRIQUE DE L'OUEST"
+role = "connexe"
+position = [9.5, -10.0]
+mots = ["guinée", "guinea", "guinéen", "guinean", "conakry", "ghana", "ghanéen", "ghanaian", "accra"]
+
+[[secteur]]
+nom = "Nigeria / lac Tchad"
+theatre = "BANDE SAHÉLO-SAHARIENNE & AFRIQUE DE L'OUEST"
+role = "connexe"
+position = [11.5, 13.0]
+mots = ["nigeria", "nigérian", "nigerian", "abuja", "borno", "maiduguri", "boko haram", "iswap", "lac tchad", "lake chad"]
+
+# ——————————————————— Afrique centrale & golfe de Guinée ———————————————————
+[[secteur]]
+nom = "Gabon"
+theatre = "AFRIQUE CENTRALE & GOLFE DE GUINÉE"
+role = "cœur"
+position = [-0.5, 11.5]
+mots = ["gabon", "gabonais", "gabonese", "libreville", "dlia-g", "camp de gaulle"]
+
+[[secteur]]
+nom = "Golfe de Guinée (maritime)"
+theatre = "AFRIQUE CENTRALE & GOLFE DE GUINÉE"
+role = "connexe"
+position = [2.0, 3.0]
+mots = ["golfe de guinée", "gulf of guinea", "corymbe", "yaoundé code of conduct"]
+
+[[secteur]]
+nom = "Tchad"
+theatre = "AFRIQUE CENTRALE & GOLFE DE GUINÉE"
+role = "connexe"
+position = [14.0, 19.0]
+mots = ["tchad", "tchadien", "chad", "chadian", "n'djamena", "ndjamena", "abéché", "abeche"]
+
+[[secteur]]
+nom = "Centrafrique"
+theatre = "AFRIQUE CENTRALE & GOLFE DE GUINÉE"
+role = "connexe"
+position = [6.5, 20.5]
+mots = ["centrafrique", "centrafricain", "central african republic", "bangui", "minusca"]
+
+[[secteur]]
+nom = "Cameroun"
+theatre = "AFRIQUE CENTRALE & GOLFE DE GUINÉE"
+role = "connexe"
+position = [5.0, 12.5]
+mots = ["cameroun", "cameroon", "camerounais", "cameroonian", "yaoundé", "douala", "ambazonie", "ambazonia"]
+
+[[secteur]]
+nom = "RDC / Grands Lacs"
+theatre = "AFRIQUE CENTRALE & GOLFE DE GUINÉE"
+role = "connexe"
+position = [-2.0, 28.5]
+mots = ["rdc", "drc", "congolais", "congolese", "kinshasa", "goma", "kivu", "ituri", "m23", "monusco", "rwanda", "rwandais", "rwandan", "kigali", "burundi", "brazzaville"]
+
+# ——————————————————— Maghreb & Libye ———————————————————
+[[secteur]]
+nom = "Maroc / Sahara occidental"
+theatre = "MAGHREB & LIBYE"
+role = "connexe"
+position = [31.0, -7.0]
+mots = ["maroc", "morocco", "marocain", "moroccan", "rabat", "sahara occidental", "western sahara", "polisario", "minurso"]
+
+[[secteur]]
+nom = "Algérie"
+theatre = "MAGHREB & LIBYE"
+role = "connexe"
+position = [28.5, 2.5]
+mots = ["algérie", "algeria", "algérien", "algerian", "alger", "algiers"]
+
+[[secteur]]
+nom = "Tunisie"
+theatre = "MAGHREB & LIBYE"
+role = "connexe"
+position = [34.0, 9.5]
+mots = ["tunisie", "tunisia", "tunisien", "tunisian", "tunis"]
+
+[[secteur]]
+nom = "Libye"
+theatre = "MAGHREB & LIBYE"
+role = "connexe"
+position = [28.0, 17.0]
+mots = ["libye", "libya", "libyen", "libyan", "tripoli", "benghazi", "haftar", "fezzan"]
+
+# ——————————————————— Levant & Méditerranée orientale ———————————————————
+[[secteur]]
+nom = "Liban"
+theatre = "LEVANT & MÉDITERRANÉE ORIENTALE"
+role = "cœur"
+position = [33.9, 35.8]
+mots = ["liban", "lebanon", "libanais", "lebanese", "beyrouth", "beirut", "finul", "unifil", "daman", "hezbollah"]
+
+[[secteur]]
+nom = "Irak"
+theatre = "LEVANT & MÉDITERRANÉE ORIENTALE"
+role = "cœur"
+position = [33.0, 43.5]
+mots = ["irak", "iraq", "irakien", "iraqi", "bagdad", "baghdad", "erbil", "kurdistan irakien", "chammal"]
+
+[[secteur]]
+nom = "Jordanie"
+theatre = "LEVANT & MÉDITERRANÉE ORIENTALE"
+role = "connexe"
+position = [31.0, 36.5]
+mots = ["jordanie", "jordan", "jordanien", "jordanian", "amman"]
+
+[[secteur]]
+nom = "Israël / Gaza / Cisjordanie"
+theatre = "LEVANT & MÉDITERRANÉE ORIENTALE"
+role = "connexe"
+position = [31.4, 34.8]
+mots = ["israël", "israel", "israélien", "israeli", "tsahal", "israel defense forces", "gaza", "hamas", "cisjordanie", "west bank"]
+
+[[secteur]]
+nom = "Syrie"
+theatre = "LEVANT & MÉDITERRANÉE ORIENTALE"
+role = "connexe"
+position = [35.0, 38.5]
+mots = ["syrie", "syria", "syrien", "syrian", "damas", "damascus", "alep", "aleppo", "idlib", "deir ez-zor"]
+
+[[secteur]]
+nom = "Chypre / Turquie / Égée"
+theatre = "LEVANT & MÉDITERRANÉE ORIENTALE"
+role = "connexe"
+position = [36.5, 31.0]
+mots = ["chypre", "cyprus", "chypriote", "cypriot", "turquie", "turkey", "türkiye", "turc", "turkish", "ankara", "mer égée", "aegean", "grèce", "greece", "méditerranée orientale", "eastern mediterranean"]
+
+[[secteur]]
+nom = "Égypte / Sinaï"
+theatre = "LEVANT & MÉDITERRANÉE ORIENTALE"
+role = "connexe"
+position = [27.0, 30.5]
+mots = ["égypte", "egypt", "égyptien", "egyptian", "le caire", "cairo", "sinaï", "sinai"]
+
+[[secteur]]
+nom = "Méditerranée centrale"
+theatre = "LEVANT & MÉDITERRANÉE ORIENTALE"
+role = "connexe"
+position = [36.5, 15.0]
+mots = ["méditerranée centrale", "central mediterranean", "irini", "lampedusa", "malte", "malta"]
+
+# ——————————————————— Flanc Est de l'OTAN, Ukraine & Balkans ———————————————————
+[[secteur]]
+nom = "Roumanie / mer Noire"
+theatre = "FLANC EST DE L'OTAN, UKRAINE & BALKANS"
+role = "cœur"
+position = [45.5, 26.0]
+mots = ["roumanie", "romania", "roumain", "romanian", "bucarest", "bucharest", "constanța", "constanta", "cincu", "mission aigle", "mer noire", "black sea"]
+
+[[secteur]]
+nom = "Estonie / pays baltes"
+theatre = "FLANC EST DE L'OTAN, UKRAINE & BALKANS"
+role = "cœur"
+position = [57.5, 24.5]
+mots = ["estonie", "estonia", "estonien", "estonian", "tallinn", "tapa", "mission lynx", "lettonie", "latvia", "lituanie", "lithuania", "pays baltes", "baltic states", "narva"]
+
+[[secteur]]
+nom = "Pologne"
+theatre = "FLANC EST DE L'OTAN, UKRAINE & BALKANS"
+role = "cœur"
+position = [52.2, 19.5]
+mots = ["pologne", "poland", "polonais", "polish", "varsovie", "warsaw", "gerfaut", "rzeszów", "rzeszow"]
+
+[[secteur]]
+nom = "Ukraine"
+theatre = "FLANC EST DE L'OTAN, UKRAINE & BALKANS"
+role = "connexe"
+position = [49.0, 32.0]
+mots = ["ukraine", "ukrainien", "ukrainienne", "ukrainian", "kyiv", "kiev", "kharkiv", "odessa", "odesa", "zaporijia", "zaporizhzhia", "donbas", "donetsk", "louhansk", "luhansk", "kherson", "crimée", "crimea", "pokrovsk"]
+
+[[secteur]]
+nom = "Russie (posture militaire)"
+theatre = "FLANC EST DE L'OTAN, UKRAINE & BALKANS"
+role = "connexe"
+position = [57.0, 42.0]
+mots = ["russie", "russia", "russe", "russes", "russian", "moscou", "moscow", "kremlin"]
+
+[[secteur]]
+nom = "Biélorussie / Moldavie"
+theatre = "FLANC EST DE L'OTAN, UKRAINE & BALKANS"
+role = "connexe"
+position = [52.0, 28.0]
+mots = ["biélorussie", "belarus", "biélorusse", "belarusian", "minsk", "moldavie", "moldova", "moldave", "chișinău", "chisinau", "transnistrie", "transnistria"]
+
+[[secteur]]
+nom = "Baltique / Kaliningrad / câbles"
+theatre = "FLANC EST DE L'OTAN, UKRAINE & BALKANS"
+role = "connexe"
+position = [56.0, 18.0]
+mots = ["mer baltique", "baltic sea", "kaliningrad", "câble sous-marin", "câbles sous-marins", "undersea cable", "subsea cable", "flotte fantôme", "shadow fleet", "suwałki", "suwalki"]
+
+[[secteur]]
+nom = "Finlande / Scandinavie"
+theatre = "FLANC EST DE L'OTAN, UKRAINE & BALKANS"
+role = "connexe"
+position = [63.0, 23.0]
+mots = ["finlande", "finland", "finlandais", "finnish", "suède", "sweden", "suédois", "swedish", "norvège", "norway", "norvégien", "norwegian"]
+
+[[secteur]]
+nom = "Balkans"
+theatre = "FLANC EST DE L'OTAN, UKRAINE & BALKANS"
+role = "connexe"
+position = [43.5, 19.5]
+mots = ["bosnie", "bosnia", "republika srpska", "althea", "kosovo", "kfor", "serbie", "serbia", "serbe", "serbian", "monténégro", "montenegro", "macédoine du nord", "north macedonia"]
+
+# ——————————————————— Indo-Pacifique ———————————————————
+[[secteur]]
+nom = "Nouvelle-Calédonie"
+theatre = "INDO-PACIFIQUE"
+role = "cœur"
+outre_mer = true
+position = [-21.3, 165.5]
+mots = ["nouvelle-calédonie", "nouvelle calédonie", "new caledonia", "nouméa", "noumea", "fanc", "calédonien", "caledonian"]
+
+[[secteur]]
+nom = "Polynésie / Wallis-et-Futuna"
+theatre = "INDO-PACIFIQUE"
+role = "cœur"
+outre_mer = true
+position = [-17.6, -149.5]
+mots = ["polynésie", "polynesie", "french polynesia", "tahiti", "papeete", "fapf", "wallis", "futuna", "clipperton"]
+
+[[secteur]]
+nom = "Pacifique Sud"
+theatre = "INDO-PACIFIQUE"
+role = "connexe"
+position = [-12.0, 168.0]
+mots = ["vanuatu", "îles salomon", "solomon islands", "fidji", "fiji", "papouasie", "papua new guinea", "tonga", "samoa", "kiribati", "pacifique sud", "south pacific"]
+
+[[secteur]]
+nom = "Chine (posture militaire)"
+theatre = "INDO-PACIFIQUE"
+role = "connexe"
+position = [32.0, 112.0]
+mots = ["chine", "china", "chinois", "chinoise", "chinese", "pékin", "beijing", "armée populaire de libération", "people's liberation army", "pla"]
+
+[[secteur]]
+nom = "Taïwan"
+theatre = "INDO-PACIFIQUE"
+role = "connexe"
+position = [23.7, 121.0]
+mots = ["taïwan", "taiwan", "taïwanais", "taiwanese", "taipei", "détroit de taïwan", "taiwan strait"]
+
+[[secteur]]
+nom = "Mer de Chine méridionale"
+theatre = "INDO-PACIFIQUE"
+role = "connexe"
+position = [12.0, 114.0]
+mots = ["mer de chine", "south china sea", "spratly", "paracel", "scarborough", "philippines", "philippin", "philippine"]
+
+[[secteur]]
+nom = "Corée / Japon"
+theatre = "INDO-PACIFIQUE"
+role = "connexe"
+position = [38.0, 132.0]
+mots = ["corée du nord", "north korea", "nord-coréen", "north korean", "pyongyang", "corée du sud", "south korea", "séoul", "seoul", "japon", "japan", "japonais", "japanese", "tokyo"]
+
+[[secteur]]
+nom = "Australie / Inde (partenaires)"
+theatre = "INDO-PACIFIQUE"
+role = "connexe"
+position = [-25.0, 134.0]
+mots = ["australie", "australia", "australien", "australian", "aukus", "inde", "india", "indien", "indian navy", "new delhi"]
+
+# ——————————————————— Atlantique, Caraïbes & Guyane ———————————————————
+[[secteur]]
+nom = "Guyane"
+theatre = "ATLANTIQUE, CARAÏBES & GUYANE"
+role = "cœur"
+outre_mer = true
+position = [4.0, -53.0]
+mots = ["guyane", "french guiana", "kourou", "cayenne", "centre spatial guyanais", "opération harpie", "operation harpie", "orpaillage", "opération titan"]
+
+[[secteur]]
+nom = "Antilles"
+theatre = "ATLANTIQUE, CARAÏBES & GUYANE"
+role = "cœur"
+outre_mer = true
+position = [15.5, -61.0]
+mots = ["guadeloupe", "martinique", "saint-martin", "saint-barthélemy", "antilles françaises", "french antilles", "french caribbean"]
+
+[[secteur]]
+nom = "Saint-Pierre-et-Miquelon"
+theatre = "ATLANTIQUE, CARAÏBES & GUYANE"
+role = "cœur"
+outre_mer = true
+position = [46.8, -56.2]
+mots = ["saint-pierre-et-miquelon", "saint pierre and miquelon", "miquelon"]
+
+[[secteur]]
+nom = "Venezuela / Caraïbes"
+theatre = "ATLANTIQUE, CARAÏBES & GUYANE"
+role = "connexe"
+position = [9.0, -66.5]
+mots = ["venezuela", "vénézuélien", "venezuelan", "caracas", "caraïbes", "caribbean", "haïti", "haiti", "cuba", "go-fast", "narco-sous-marin", "narco-submarine"]
+
+[[secteur]]
+nom = "Suriname / Brésil (frontière)"
+theatre = "ATLANTIQUE, CARAÏBES & GUYANE"
+role = "connexe"
+position = [3.5, -56.5]
+mots = ["suriname", "surinamais", "amapá", "oiapoque", "brésil", "brazil", "brésilien", "brazilian"]
+
+# ——————————————————— Arctique & Atlantique Nord ———————————————————
+[[secteur]]
+nom = "Groenland / Islande"
+theatre = "ARCTIQUE & ATLANTIQUE NORD"
+role = "connexe"
+position = [70.0, -38.0]
+mots = ["groenland", "greenland", "groenlandais", "islande", "iceland", "nuuk", "thulé", "pituffik"]
+
+[[secteur]]
+nom = "Arctique / Grand Nord"
+theatre = "ARCTIQUE & ATLANTIQUE NORD"
+role = "connexe"
+position = [78.0, 30.0]
+mots = ["arctique", "arctic", "svalbard", "route maritime du nord", "northern sea route", "mourmansk", "murmansk", "flotte du nord", "northern fleet"]
+
+[[secteur]]
+nom = "Atlantique Nord / GIUK"
+theatre = "ARCTIQUE & ATLANTIQUE NORD"
+role = "connexe"
+position = [60.0, -20.0]
+mots = ["giuk", "atlantique nord", "north atlantic", "sous-marin russe", "russian submarine"]
+
+# ═══════════════════════════════════════════════════════════════════════
+#  MARQUEURS « FORCES FRANÇAISES » (badge FORCES FR)
+# ═══════════════════════════════════════════════════════════════════════
+[forces_francaises]
+mots = ["armées françaises", "armée française", "forces françaises", "militaires français", "soldats français",
+  "french army", "french navy", "french air force", "french forces", "french troops", "french soldiers",
+  "french military", "french warship", "french frigate", "marine nationale", "armée de terre",
+  "armée de l'air et de l'espace", "légion étrangère", "foreign legion", "état-major des armées",
+  "ministère des armées", "ministre des armées", "dgse", "ffdj", "ffeau", "fanc", "fapf", "fazsoi",
+  "dlia-g", "mission aigle", "mission lynx", "gerfaut", "opération chammal", "operation chammal", "chammal",
+  "daman", "aspides", "atalante", "atalanta", "irini", "corymbe", "agenor", "emasoh", "opération harpie",
+  "operation harpie", "jeanne d'arc", "frégate française", "rafale français", "french rafale"]
+
+# ═══════════════════════════════════════════════════════════════════════
+#  TYPOLOGIE DES ÉVÉNEMENTS (un article peut relever de plusieurs types)
+#  outre_mer = false : ce type ne suffit pas pour un article qui ne concerne que l'outre-mer.
+# ═══════════════════════════════════════════════════════════════════════
+[[type]]
+nom = "COMBATS & FRAPPES"
+outre_mer = false
+mots = ["frappe", "frappes", "airstrike", "airstrikes", "air strike", "bombardement", "bombardements", "bombing",
+  "shelling", "pilonnage", "offensive", "contre-offensive", "counteroffensive", "combats", "fighting", "clashes",
+  "affrontements", "artillerie", "artillery", "missile", "missiles", "drone strike", "attaque de drones",
+  "drone attack", "drones", "roquette", "roquettes", "rocket", "rockets", "abattu", "shot down", "ligne de front", "frontline"]
+
+[[type]]
+nom = "TERRORISME & GROUPES ARMÉS"
+mots = ["attentat", "attaque terroriste", "terror attack", "terrorist", "terroriste", "terrorisme", "terrorism",
+  "jihadiste", "djihadiste", "jihadist", "embuscade", "ambush", "kamikaze", "suicide bomber", "engin explosif",
+  "explosive device", "ied", "jnim", "état islamique", "islamic state", "isis", "eigs", "iswap", "al-shabaab",
+  "shebab", "al-qaïda", "al-qaeda", "boko haram", "prise d'otages", "hostage", "otage", "otages",
+  "enlèvement", "kidnapping", "kidnapped", "groupe armé", "armed group", "milice", "militia", "rebelles", "rebels"]
+
+[[type]]
+nom = "MARITIME"
+mots = ["navire", "navires", "ship", "ships", "vessel", "vessels", "tanker", "tankers", "pétrolier", "pétroliers",
+  "frégate", "frigate", "destroyer", "porte-avions", "aircraft carrier", "sous-marin", "submarine",
+  "piraterie", "piracy", "pirates", "escorte", "escort", "marine nationale", "warship", "navire de guerre",
+  "navy", "mine navale", "naval mine", "naval mines", "garde-côtes", "coast guard", "arraisonné", "seized",
+  "zee", "zone économique exclusive", "eaux territoriales", "territorial waters", "pêche illégale",
+  "illegal fishing", "câble sous-marin", "undersea cable", "subsea cable", "shadow fleet", "flotte fantôme",
+  "détroit", "strait", "fret maritime", "shipping"]
+
+[[type]]
+nom = "AÉRIEN & DÉFENSE AÉRIENNE"
+mots = ["espace aérien", "airspace", "avion de chasse", "chasseur", "chasseurs", "fighter jet", "fighter jets",
+  "rafale", "mirage", "f-35", "f-16", "su-35", "bombardier", "bomber", "bombers", "défense aérienne",
+  "défense antiaérienne", "air defense", "air defence", "sol-air", "surface-to-air", "samp/t", "patriot",
+  "police du ciel", "air policing", "scramble", "avion de patrouille maritime", "awacs", "ravitailleur"]
+
+[[type]]
+nom = "MOUVEMENTS DE FORCES"
+mots = ["déploiement", "déploie", "déployé", "déployée", "déployés", "deployment", "deploys", "deployed",
+  "renforts militaires", "renforts de gendarmes", "renforts de gendarmerie", "military reinforcements", "retrait des troupes", "retrait militaire", "troop withdrawal", "withdraws troops", "exercice militaire", "exercices militaires",
+  "military exercise", "military drills", "drills", "manœuvres", "manoeuvres", "mobilisation générale", "mobilisation militaire", "military mobilization", "réservistes", "reservists",
+  "troupes", "troops", "bataillon", "battalion", "brigade", "base militaire", "military base", "base aérienne",
+  "air base", "base navale", "naval base", "port call", "prépositionnées", "prepositioned"]
+
+[[type]]
+nom = "COOPÉRATION & DIPLOMATIE DE DÉFENSE"
+outre_mer = false
+mots = ["accord de défense", "accords de défense", "defence agreement", "defense agreement", "defence pact",
+  "defense pact", "traité de défense", "defence treaty", "coopération militaire", "military cooperation",
+  "partenariat militaire", "formation militaire", "military training", "instructeurs", "instructors",
+  "ministre de la défense", "defense minister", "defence minister", "chef d'état-major", "chief of staff",
+  "otan", "nato", "eunavfor", "eufor", "kfor", "finul", "unifil", "minusca", "monusco", "casques bleus",
+  "peacekeepers", "peacekeeping"]
+
+[[type]]
+nom = "ARMEMENT & INDUSTRIE"
+outre_mer = false
+mots = ["contrat d'armement", "arms deal", "arms contract", "defence contract", "defense contract",
+  "livraison d'armes", "livraisons d'armes", "arms delivery", "arms deliveries", "weapons deliveries",
+  "vente d'armes", "arms sale", "arms sales", "munitions", "ammunition", "obus", "shells", "chars", "battle tank",
+  "battle tanks", "blindés", "armored vehicles", "armoured vehicles", "caesar", "samp/t", "budget de la défense",
+  "defence budget", "defense budget", "dépenses militaires", "military spending", "industrie de défense",
+  "defence industry", "defense industry"]
+
+[[type]]
+nom = "CYBER & HYBRIDE"
+mots = ["cyberattaque", "cyberattack", "cyber attack", "rançongiciel", "ransomware", "piratage", "hackers",
+  "ddos", "désinformation", "disinformation", "ingérence", "interference", "propagande", "propaganda",
+  "espionnage", "espionage", "espion", "spy", "sabotage", "brouillage", "jamming", "guerre hybride",
+  "hybrid warfare", "hybrid threat", "manipulation de l'information"]
+
+[[type]]
+nom = "CRISE POLITICO-SÉCURITAIRE"
+mots = ["coup d'état", "coup d'etat", "putsch", "coup attempt", "tentative de coup", "junte", "junta",
+  "mutinerie", "mutiny", "état d'urgence", "state of emergency", "loi martiale", "martial law", "couvre-feu",
+  "curfew", "émeutes", "riots", "insurrection", "rébellion", "rebellion", "cessez-le-feu", "ceasefire",
+  "trêve", "truce", "pourparlers de paix", "peace talks", "accord de paix", "peace deal", "sanctions",
+  "évacuation de ressortissants", "evacuation", "réfugiés", "refugees", "déplacés", "displaced"]
+
+[[type]]
+nom = "TRAFICS & CRIMINALITÉ ORGANISÉE"
+mots = ["narcotrafic", "narcotrafiquants", "drug trafficking", "trafic de drogue", "trafic d'armes",
+  "arms trafficking", "cocaïne", "cocaine", "orpaillage", "illegal gold mining", "garimpeiros", "contrebande",
+  "smuggling", "immigration clandestine", "illegal immigration", "passeurs", "kwassa", "kwassas", "cartel",
+  "go-fast", "crime organisé", "organized crime", "traite"]
+
+[[type]]
+nom = "NUCLÉAIRE, NRBC & SPATIAL"
+mots = ["nucléaire", "nuclear", "uranium", "enrichissement", "enrichment", "aiea", "iaea", "arme chimique",
+  "armes chimiques", "chemical weapons", "radiologique", "biologique", "bioweapon", "satellite", "satellites",
+  "antisatellite", "anti-satellite", "spatial militaire", "space force", "kourou", "ariane"]
