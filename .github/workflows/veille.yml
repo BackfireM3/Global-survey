@@ -1,0 +1,67 @@
+name: Veille stratégique
+
+on:
+  schedule:
+    - cron: "30 2,6,10,14,18,22 * * *"
+      timezone: "Europe/Paris"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["config.toml", "build.py", ".github/workflows/veille.yml"]
+
+permissions: {}
+
+concurrency:
+  group: veille
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Générer la page
+        env:
+          VEILLE_MDP: ${{ secrets.VEILLE_MDP }}
+        run: |
+          python3 --version
+          ARCHIVE=""
+          H=$(TZ=Europe/Paris date +%-H)
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$H" -ge 6 ] && [ "$H" -lt 10 ]; then
+            ARCHIVE="--archive"
+          fi
+          echo "ARCHIVE=$ARCHIVE" >> "$GITHUB_ENV"
+          python3 build.py $ARCHIVE
+
+      - name: Archiver le rapport du matin
+        if: env.ARCHIVE != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rapports/
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Rapport du $(TZ=Europe/Paris date +%d/%m/%Y)"
+          git pull --rebase --quiet
+          git push
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
