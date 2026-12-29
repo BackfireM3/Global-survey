@@ -339,7 +339,7 @@ def page_verrou(contenu: str, now) -> str:
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#181d23">
+<meta name="theme-color" content="#0a0b0c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -946,7 +946,7 @@ def entete(cfg, titre: str, page: str, attrs: str = "", csp: str = "connect-src 
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; {csp}; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 {robots}
-<meta name="theme-color" content="#181d23">
+<meta name="theme-color" content="#0a0b0c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -965,7 +965,7 @@ def etat_html(t: dict) -> str:
     aide = (f'Indice 24 h : {t["indice"]} — moyenne des jours précédents : {t["base"]}'
             + (f' (×{t["ratio"]})' if t["ratio"] is not None else " (historique insuffisant : seuils absolus)"))
     cran = f'{t["cran"]}/5 ' if t["cran"] else ""
-    return f'<b class="etat t{t["cran"]}" title="{esc(aide)}">{cran}{esc(t["libelle"].capitalize())}</b>'
+    return f'<b class="etat t{t["cran"]}" title="{esc(aide)}">{cran}{esc(t["libelle"])}</b>'
 
 
 def indics_html() -> str:
@@ -980,8 +980,8 @@ def indics_html() -> str:
 def barre(cfg, actif: str, infos: str = "") -> str:
     """Barre du haut, commune à toutes les pages du site."""
     seul = cfg["general"].get("mode", "veille") == "zones"
-    liens = [("console", "./#console", "Console"), ("sitrep", "./#sitrep", "Sitrep"),
-             ("fr", "zones.html", "Intérêts français"), ("sources", "./#sources", "Sources")]
+    liens = [("console", "./#console", "Veille globale"), ("fr", "zones.html", "Intérêts français"),
+             ("sources", "./#sources", "Sources")]
     nav = "" if seul else "".join(
         f'<a href="{h}"{" data-tab=" + chr(34) + c + chr(34) if actif == "veille" and h.startswith("./") else ""}'
         f'{" class=" + chr(34) + "on" + chr(34) if c == actif else ""}>{t}</a>' for c, h, t in liens
@@ -992,7 +992,7 @@ def barre(cfg, actif: str, infos: str = "") -> str:
 
 
 def infos_maj(cfg, nloc, tempo, statut) -> str:
-    return (f'<span>État {etat_html(tempo)}</span>{indics_html()}<span>Mise à jour <b>{nloc:%d/%m %H:%M}</b></span>'
+    return (f'<span class="horloge" id="horloge"></span><span>État {etat_html(tempo)}</span>{indics_html()}<span class="maj">Mise à jour <b>{nloc:%d/%m %H:%M}</b></span>'
             f'<span>Prochaine <b>{prochaine_maj(cfg, nloc):%H:%M}</b></span>'
             f'<span>Sources <b>{sum(1 for s in statut if s["ok"])}/{len(statut)}</b></span>')
 
@@ -1022,7 +1022,7 @@ def carte(e: Article, an: Analyseur, tz, mode: str = "veille") -> str:
     echos = "".join(f'<li><a href="{esc(x.lien)}" target="_blank" rel="noopener noreferrer">{esc(x.titre)}</a> '
                     f'<span class="src">{esc(court(x.source))}, {fmt_local(x.date, tz)}</span></li>' for x in e.echos)
     return (
-        f'<article class="evt n{e.niveau}" data-n="{e.niveau}" data-d="{" ".join(map(slug, cats))}" data-z="{" ".join(map(slug, lieux))}" '
+        f'<article class="evt n{e.niveau}" data-dm="{" ".join(map(slug, e.domaines))}" data-n="{e.niveau}" data-d="{" ".join(map(slug, cats))}" data-z="{" ".join(map(slug, lieux))}" '
         f'data-ty="{" ".join(map(slug, e.types))}" data-x="{" ".join(options)}" data-t="{int(e.date.timestamp()) if e.date else 0}" '
         f'data-s="{e.score:g}" data-c="{esc("|".join(chiffres))}" data-id="{e.uid}">'
         f'<time datetime="{e.date.isoformat() if e.date else ""}"><i>{fmt_local(e.date, tz, "%d/%m")}</i> {fmt_local(e.date, tz, "%H:%M")}</time>'
@@ -1075,16 +1075,21 @@ def cadrage(pts: list[tuple[float, float]], marge: float = 18) -> str:
     return f"{x0:.0f} {y0:.0f} {x1 - x0:.0f} {y1 - y0:.0f}"
 
 
-def carte_monde(lieux: list[dict], vues: str = "", statique: bool = False) -> str:
+def carte_monde(lieux: list[dict]) -> str:
     """Emplacement de la carte : le fond et les échos sont dessinés par app.js (canvas)."""
     d = esc(json.dumps(lieux, ensure_ascii=False, separators=(",", ":")))
-    outils = "" if statique else (
-        '<div class="zoomeur"><button type="button" data-zoom="1" aria-label="Zoom avant">+</button>'
-        '<button type="button" data-zoom="-1" aria-label="Zoom arrière">−</button>'
-        '<button type="button" data-zoom="0" aria-label="Vue mondiale" title="Vue mondiale">⤢</button></div>')
-    return (f'<div class="monde{" fixe" if statique else ""}" data-w="{CARTE_W}" data-h="{CARTE_H}" data-lieux="{d}" '
+    return (f'<div class="monde" data-w="{CARTE_W}" data-h="{CARTE_H}" data-lieux="{d}" '
             f'data-fond="fond-carte.json?v={version_statique()}" role="group" aria-label="Carte du monde des événements">'
-            f'<canvas aria-hidden="true"></canvas><div class="echos-carte"></div>{outils}</div>{vues}')
+            '<canvas aria-hidden="true"></canvas><div class="echos-carte"></div>'
+            '<div class="zoomeur"><button type="button" data-zoom="1" aria-label="Zoom avant">+</button>'
+            '<button type="button" data-zoom="-1" aria-label="Zoom arrière">−</button>'
+            '<button type="button" data-zoom="0" aria-label="Vue mondiale" title="Vue mondiale">⌂</button></div></div>')
+
+
+def panneau(titre: str, filtre: str, cls: str = "") -> str:
+    """Un panneau de la grille : app.js y range les événements visibles qui répondent au filtre « clé:valeur »."""
+    return (f'<section class="pan {cls}" data-pan="{filtre}"><header><h2>{esc(titre)}</h2><span class="cpt">0</span></header>'
+            f'<ul class="flux" tabindex="0" aria-label="{esc(titre)}"></ul></section>')
 
 
 def lieu(nom: str, lat: float, lon: float, **k) -> dict:
@@ -1092,26 +1097,38 @@ def lieu(nom: str, lat: float, lon: float, **k) -> dict:
     return {"s": slug(nom), "n": nom.split(" / ")[0], "x": x, "y": y, **k}
 
 
-def console_html(facettes: str, monde: str, cartes: str, per: str) -> str:
+def console_html(cfg, titre: str, facettes: str, monde: str, vues: str, panneaux: str, cartes: str, per: str) -> str:
     pers = "".join(f'<button type="button" data-per="{v}" aria-pressed="{"true" if v == per else "false"}">{t}</button>'
-                   for v, t in (("24", "24 h"), ("72", "3 jours"), ("168", "7 jours")))
+                   for v, t in (("24", "24 h"), ("72", "3 j"), ("168", "7 j")))
+    legende = "".join(f'<span class="ln n{n}">N{n} {NIVEAUX[n].capitalize()}</span>' for n in (4, 3, 2, 1)) + "".join(
+        f'<span class="ld" data-dm="{slug(d)}">{esc(phrase(d))}</span>' for d in cfg["domaines"])
     return f"""<section id="console" class="panel console">
-<aside class="volet" aria-label="Filtres">
-  <form class="recherche" role="search" id="filters"><input type="search" id="q" placeholder="Événement, zone, source" autocomplete="off" aria-label="Rechercher" title="Raccourci clavier : /"></form>
-  <button type="button" id="replier" aria-expanded="false">Filtres</button>
-  <div class="facettes">{facettes}</div>
-</aside>
-<div class="centre">
-  <div class="tete"><h2 id="count"></h2><button type="button" id="raz" hidden>Effacer les filtres</button><div class="seg" role="group" aria-label="Période">{pers}</div></div>
-  {monde}
+<div class="gauche">
+<section class="pan situation">
+  <header><h2>{titre}</h2><span class="cpt" id="count"></span><button type="button" id="raz" hidden>Effacer les filtres</button><div class="seg" role="group" aria-label="Période">{pers}</div></header>
+  <div class="scene">
+    {monde}
+    <aside class="volet" aria-label="Filtres">
+      <form class="recherche" role="search" id="filters"><input type="search" id="q" placeholder="Événement, zone, source" autocomplete="off" aria-label="Rechercher" title="Raccourci clavier : /"></form>
+      <button type="button" id="replier" aria-expanded="false">Filtres</button>
+      <div class="facettes">{facettes}</div>
+    </aside>
+    {vues}
+  </div>
+  <p class="legende" title="Centre du repère : niveau le plus élevé. Anneau : répartition par domaine.">{legende}</p>
   <div class="histo" id="histo" role="group" aria-label="Événements dans le temps"></div><div class="ech" id="ech" aria-hidden="true"></div>
-  <div class="tetelist"><span>Heure</span><span>Niv.</span><span>Événement</span><span>Zone</span><span>Source</span><span title="Nombre de sources">Nb src.</span>
-    <select id="tri" aria-label="Trier"><option value="t">Plus récents</option><option value="s">Plus graves</option></select></div>
+</section>
+<div class="grille">
+<section class="pan fil">
+  <header><h2>Fil des événements</h2><button type="button" id="allread">Tout marquer lu</button><select id="tri" aria-label="Trier"><option value="t">Plus récents</option><option value="s">Plus graves</option></select></header>
+  <div class="defile"><div class="tetelist"><span>Heure</span><span>Niv.</span><span>Événement</span><span>Zone</span><span>Source</span><span title="Nombre de sources">Srces</span></div>
   <div id="list">
 {cartes}
   </div>
-  <p class="vide" id="none" hidden>Aucun événement ne correspond aux filtres.</p>
-  <button type="button" id="allread">Tout marquer comme lu</button>
+  <p class="vide" id="none" hidden>Aucun événement ne correspond aux filtres.</p></div>
+</section>
+{panneaux}
+</div>
 </div>
 <aside class="fiche" id="fiche" aria-label="Événement sélectionné" aria-live="polite"></aside>
 </section>"""
@@ -1121,54 +1138,6 @@ def table_sources(statut, tz) -> str:
     return f"""<div class="tblwrap"><table>
 <thead><tr><th scope="col"></th><th scope="col">Source</th><th scope="col">Domaine</th><th scope="col" class="num">Art.</th><th scope="col">Dernier</th><th scope="col">Erreur</th></tr></thead>
 <tbody>{lignes_sources(statut, tz)}</tbody></table></div>"""
-
-
-def sitrep_html(cfg, evts, rap, statut, now, tz) -> str:
-    """Compte rendu de situation 24 h : tout vient des compteurs et des règles, sans IA."""
-    nloc = now.astimezone(tz)
-    r24 = [e for e in evts if e.date and e.date >= rap["debut"]]
-    pn, n = rap["par_niveau"], rap["total"]
-    s = lambda k: "s" if k > 1 else ""  # noqa: E731
-    par_zone: dict[str, list[int]] = {}
-    for e in r24:
-        for z in zones_evt(e):
-            par_zone.setdefault(z, []).append(e.niveau)
-    zones = sorted(par_zone.items(), key=lambda kv: (-len(kv[1]), -max(kv[1]), kv[0]))
-    doms = sorted(((d, v) for d, v in rap["par_domaine"].items() if v), key=lambda kv: -kv[1])
-    resume = f'<b>{n} événement{s(n)} distinct{s(n)}</b> en 24 heures, dont <b class="c4">{pn[4]} critique{s(pn[4])}</b> et <b class="c3">{pn[3]} élevé{s(pn[3])}</b>.'
-    if zones:
-        resume += " Zones les plus citées : " + ", ".join(f"{esc(z)} ({len(v)})" for z, v in zones[:3]) + "."
-    if doms:
-        resume += " Domaines dominants : " + ", ".join(f"{esc(phrase(d) if d == 'BITD' else phrase(d).lower())} ({v})" for d, v in doms[:2]) + "."
-    faits = "".join(
-        f'<tr><td class="g">2.{i}</td><td>{fmt_local(e.date, tz)}</td><td><b class="c{e.niveau}">N{e.niveau}</b></td>'
-        f'<td class="fait"><a href="{esc(e.lien)}" target="_blank" rel="noopener noreferrer">{esc(e.titre)}</a></td>'
-        f'<td>{esc((zones_evt(e) or ["–"])[0])}</td><td class="g">{esc(court(e.source))}{f" +{len(e.echos)}" if e.echos else ""}</td></tr>'
-        for i, e in enumerate(rap["majeurs"], 1)) or '<tr><td colspan="6">Aucun événement de niveau N3 ou N4 sur la période.</td></tr>'
-    positions = positions_zones(cfg)
-    points = [lieu(z, *positions[z], c=len(v), m=max(v)) for z, v in zones if z in positions]
-    lz = "".join(f'<tr><td>{esc(z)}</td><td class="num">{len(v)}</td><td class="num"><b class="c{max(v)}">N{max(v)}</b></td></tr>'
-                 for z, v in zones[:10]) or '<tr><td colspan="3">Aucune zone citée.</td></tr>'
-    deps = sorted(((d, e) for e in evts if (d := depeche_de(e)) and d.date and d.date >= rap["debut"]), key=lambda x: x[0].date, reverse=True)
-    ld = "".join(f'<li><time class="c{e.niveau}">{fmt_local(d.date, tz, "%H:%M")}</time><a href="{esc(d.lien)}" target="_blank" rel="noopener noreferrer">'
-                 f'{esc(d.titre)}</a><span>{esc(court(d.source).split(" –")[0])}</span></li>' for d, e in deps[:16]) or "<li>Aucune dépêche sur la période.</li>"
-    autres = "".join(f'<div><h3>{esc(phrase(d))}</h3><ul class="courte">{"".join(ligne_courte(e, tz) for e in lst)}</ul></div>'
-                     for d, lst in rap["par_domaine_top"].items())
-    return f"""<section id="sitrep" class="panel sit"><article class="doc">
-<header class="ent"><div><p>{esc(cfg["general"]["titre"].capitalize())}, sources ouvertes</p><h2>Sitrep n° {nloc:%j}</h2></div>
-<button type="button" class="imprimer">Imprimer / PDF</button></header>
-<dl class="meta"><div><dt>Établi le</dt><dd>{nloc:%d/%m/%Y à %H:%M}</dd></div><div><dt>Période couverte</dt><dd>{fmt_local(rap["debut"], tz)} – {nloc:%d/%m %H:%M}</dd></div>
-<div><dt>Prochaine édition</dt><dd>{prochaine_maj(cfg, nloc):%d/%m à %H:%M}</dd></div><div><dt>État global</dt><dd>{etat_html(rap["tempo"])}</dd></div>
-<div><dt>Sources actives</dt><dd>{rap["sources_ok"]} sur {rap["sources_total"]}</dd></div></dl>
-<section><h3>Situation générale</h3><p class="resume">{resume}</p></section>
-<section><h3>Faits majeurs</h3><div class="tblwrap"><table class="faits"><thead><tr><th scope="col">Réf.</th><th scope="col">Heure</th><th scope="col">Niv.</th><th scope="col">Fait</th><th scope="col">Zone</th><th scope="col">Source</th></tr></thead><tbody>{faits}</tbody></table></div></section>
-<section><h3>Situation par zone</h3>{carte_monde(points, statique=True)}
-<table class="parzone"><thead><tr><th scope="col">Zone</th><th scope="col" class="num">24 h</th><th scope="col" class="num">Max.</th></tr></thead><tbody>{lz}</tbody></table></section>
-<section><h3>Dépêches d'agence</h3><ul class="dep">{ld}</ul></section>
-<section><h3>Autres faits par domaine</h3><div class="doms">{autres or "<p>Rien sur la période.</p>"}</div></section>
-<section><h3>Méthode et réserves</h3><p class="g">Classement automatique par règles de mots-clés, sans IA. Les niveaux sont indicatifs et ne remplacent pas la lecture des articles.
-« +1 » indique une source concordante. Contenus © leurs éditeurs respectifs.</p></section>
-</article></section>"""
 
 
 def positions_zones(cfg) -> dict:
@@ -1187,12 +1156,13 @@ def render_html(cfg, an, evts, statut, rap, now, tz) -> str:
                 + facette("x", "Afficher seulement", options)
                 + facette("d", "Domaine", [(slug(d), phrase(d)) for d in cfg["domaines"]])
                 + facette("z", "Zone", [(slug(z), z) for z in cfg["zones"]], "tri"))
-    monde = carte_monde([lieu(z, *pos[z]) for z in cfg["zones"] if z in pos], vues)
+    monde = carte_monde([lieu(z, *pos[z]) for z in cfg["zones"] if z in pos])
+    panneaux = (panneau("Faits majeurs", "maj", "majeurs") + panneau("Dépêches d'agence", "x:depeche")
+                + "".join(panneau(phrase(d), f"d:{slug(d)}") for d in cfg["domaines"]))
     seuils = cfg["niveaux"]
     return entete(cfg, f'{g["titre"].capitalize()} — {nloc:%d/%m %H:%M}', "veille", f' data-gen="{int(now.timestamp())}"') + f"""{barre(cfg, "veille", infos_maj(cfg, nloc, rap["tempo"], statut))}
 <main>
-{console_html(facettes, monde, chr(10).join(carte(e, an, tz) for e in evts), "24")}
-{sitrep_html(cfg, evts, rap, statut, now, tz)}
+{console_html(cfg, "Situation mondiale", facettes, monde, vues, panneaux, chr(10).join(carte(e, an, tz) for e in evts), "24")}
 <section id="sources" class="panel page">
 <h2>État des sources</h2>
 {table_sources(statut, tz)}
@@ -1237,7 +1207,10 @@ def render_theatres(cfg, an, zevts, now, tz, statut=()) -> str:
         large = max(p[0] for p in pts) - min(p[0] for p in pts) > 0.6 * CARTE_W   # à cheval sur le 180e méridien : vue mondiale
         vb = f"0 0 {CARTE_W} {CARTE_H}" if large else cadrage(pts)
         vues += f'<button type="button" data-vue="{vb}" data-d="{slug(t["nom"])}" aria-pressed="false">{esc(nom_court[t["nom"]])}</button>'
-    monde = carte_monde([lieu(z["nom"], *z["position"]) for z in secteurs], vues + "</div>")
+    monde = carte_monde([lieu(z["nom"], *z["position"]) for z in secteurs])
+    vues += "</div>"
+    panneaux = (panneau("Points d'attention", "maj", "majeurs") + panneau("Forces françaises citées", "x:forces-fr")
+                + "".join(panneau(nom_court[t["nom"]], f"d:{slug(t['nom'])}") for t in theatres))
 
     # ── tableau de situation et fiches
     lignes, fiches = "", ""
@@ -1287,7 +1260,7 @@ def render_theatres(cfg, an, zevts, now, tz, statut=()) -> str:
     return entete(cfg, f"Intérêts français — {nloc:%d/%m %H:%M}", "zones", f' data-gen="{int(now.timestamp())}"') + f"""{barre(cfg, "fr", infos_maj(cfg, nloc, etat_tempo(zevts, now, cfg), statut))}
 <nav class="sous" aria-label="Sections"><a href="#console" data-tab="console">Carte et événements</a><a href="#theatres" data-tab="theatres">Situation par théâtre</a></nav>
 <main>
-{console_html(facettes, monde, chr(10).join(carte(e, an, tz, mode="defense") for e in zevts), "168")}
+{console_html(cfg, "Théâtres d'intérêt français", facettes, monde, vues, panneaux, chr(10).join(carte(e, an, tz, mode="defense") for e in zevts), "168")}
 <section id="theatres" class="panel page">
 <h2>Situation par théâtre</h2>
 <div class="tblwrap"><table class="situ"><thead><tr><th scope="col">Théâtre</th><th scope="col" class="num">24 h</th><th scope="col" class="num">7 j</th><th scope="col">Tend.</th><th scope="col" class="num">N3+</th>
@@ -1331,7 +1304,7 @@ def render_selection(cfg, now, tz) -> str:
 
 
 def render_briefing(cfg, now) -> str:
-    """Page « Briefing » : même présentation que le Sitrep, contenu entièrement fourni par le lien (#z=…)."""
+    """Page « Briefing » : document clair et imprimable, contenu entièrement fourni par le lien (#z=…)."""
     return entete(cfg, "Briefing de veille", "briefing", csp="connect-src 'self' blob:") + f"""<main><section class="panel sit on"><article class="doc">
 <header class="ent"><div><p>Veille, sources ouvertes</p><h1 id="brieftitre">Briefing</h1></div>
 <div class="brieftools"><button type="button" id="briefcopier">Copier en texte</button><button type="button" id="briefimprimer" class="imprimer">Imprimer / PDF</button></div></header>
@@ -1409,8 +1382,8 @@ def _png(n: int) -> bytes:
     """Icône radar dessinée en pur Python (aucune bibliothèque)."""
     import math, struct, zlib
     c, R = (n - 1) / 2, n * 0.42
-    G, D, BG = (110, 168, 230), (52, 66, 82), (18, 22, 27)
-    blips = [(40, .55, (217, 160, 63)), (200, .75, (234, 106, 97)), (120, .3, G)]
+    G, D, BG = (214, 219, 224), (62, 68, 75), (10, 11, 12)
+    blips = [(40, .55, (240, 148, 60)), (200, .75, (240, 82, 82)), (120, .3, G)]
     blips = [(c + R * d * math.cos(math.radians(a)), c + R * d * math.sin(math.radians(a)), col) for a, d, col in blips]
     w = max(1.5, n / 90)
     raw = bytearray()
@@ -1469,8 +1442,8 @@ MANIFEST = r'''{
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#12161b",
-  "theme_color": "#181d23",
+  "background_color": "#0a0b0c",
+  "theme_color": "#0a0b0c",
   "icons": [
     { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }

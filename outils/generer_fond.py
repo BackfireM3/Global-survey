@@ -21,7 +21,7 @@ from build import CARTE_LAT_MAX, CARTE_LAT_MIN, _projf  # noqa: E402
 COURTS = {"République populaire de Chine": "Chine", "République démocratique du Congo": "RD Congo",
           "République du Congo": "Congo", "République centrafricaine": "Centrafrique", "Viêt Nam": "Viêt Nam",
           "États fédérés de Micronésie": "Micronésie", "Territoire britannique de l’océan Indien": "",
-          "Cité du Vatican": "", "glacier de Siachen": ""}
+          "Cité du Vatican": "", "glacier de Siachen": "", "Chypre du Nord": ""}
 
 
 def nom(n):
