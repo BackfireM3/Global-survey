@@ -47,7 +47,7 @@ mark { background: none; color: inherit; font-weight: 600; }
 .console.on { display: grid; grid-template-columns: 236px minmax(0, 1fr) 340px; align-items: start; }
 .volet, .fiche { background: var(--p); }
 @media (min-width: 1001px) {
-  .console.on { height: calc(100vh - 49px); } [data-page=zones] .console.on { height: calc(100vh - 88px); }
+  [data-vue=console] { display: flex; flex-direction: column; height: 100vh; } [data-vue=console] main { flex: 1; min-height: 0; } .console.on { height: 100%; }
   .volet, .fiche, .centre { height: 100%; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--l2) transparent; }
   .volet { border-right: 1px solid var(--l); } .fiche { border-left: 1px solid var(--l); }
   #replier { display: none; }
