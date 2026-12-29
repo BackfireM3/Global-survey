@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["config.toml", "build.py", ".github/workflows/veille.yml"]
+    paths: ["config.toml", "build.py", "assets/**", ".github/workflows/veille.yml"]
 
 permissions: {}
 
