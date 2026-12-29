@@ -348,9 +348,10 @@ perimetre = "coeur"
 bonus = -2
 remarque = "Institut britannique de défense et de sécurité ; analyses"
 
+# Le site refuse les serveurs de GitHub (403, constaté le 29/12/2026) : on passe par Google Actualités.
 [[sources]]
-nom = "Jamestown Foundation"
-url = "https://jamestown.org/feed/"
+nom = "Jamestown Foundation (via Google Actualités)"
+url = "https://news.google.com/rss/search?q=site:jamestown.org+when:7d&hl=en-US&gl=US&ceid=US:en"
 domaine = "RENSEIGNEMENT"
 langue = "en"
 perimetre = "geo"
@@ -393,9 +394,10 @@ langue = "fr"
 perimetre = "strict"
 remarque = "Maghreb, Sahel, Afrique de l'Ouest et centrale ; articles en partie payants"
 
+# Le site refuse les serveurs de GitHub (403, constaté le 29/12/2026) : on passe par Google Actualités.
 [[sources]]
-nom = "Sudan Tribune"
-url = "https://sudantribune.com/feed"
+nom = "Sudan Tribune (via Google Actualités)"
+url = "https://news.google.com/rss/search?q=site:sudantribune.com+when:3d&hl=en-US&gl=US&ceid=US:en"
 domaine = "GÉOPOLITIQUE"
 langue = "en"
 perimetre = "strict"
@@ -913,19 +915,20 @@ crise_min_critiques = 3                # CRISE exige en plus au moins 3 événem
 #  INDICATEURS EXTERNES — une valeur lue sur une page publique à chaque génération
 #  (affichée en tête de page et dans l'onglet SOURCES ; aucun effet sur le classement).
 # ───────────────────────────────────────────────────────────────────────
-[[indicateur]]
-nom = "Pentagon Pizza Index (PizzINT)"
-court = "PIZZINT"
-url = "https://www.pizzint.watch/"
-motif = 'DOUGHCON\s*(?:<[^>]*>\s*)*([1-5])'   # niveau « DOUGHCON » affiché sur la page
-affichage = "DOUGHCON {v}"
-remarque = "Indicateur folklorique OSINT : affluence des pizzerias proches du Pentagone (5 = calme, 1 = maximum). Valeur prédictive non démontrée : curiosité, pas un signal."
-[indicateur.libelles]
-"5" = "FADE OUT"
-"4" = "DOUBLE TAKE"
-"3" = "ROUND HOUSE"
-"2" = "FAST PACE"
-"1" = "COCKED PISTOL"
+# Désactivé le 29/12/2026 : le site répond « 402 Payment Required ».
+# [[indicateur]]
+# nom = "Pentagon Pizza Index (PizzINT)"
+# court = "PIZZINT"
+# url = "https://www.pizzint.watch/"
+# motif = 'DOUGHCON\s*(?:<[^>]*>\s*)*([1-5])'   # niveau « DOUGHCON » affiché sur la page
+# affichage = "DOUGHCON {v}"
+# remarque = "Indicateur folklorique OSINT : affluence des pizzerias proches du Pentagone (5 = calme, 1 = maximum). Valeur prédictive non démontrée : curiosité, pas un signal."
+# [indicateur.libelles]
+# "5" = "FADE OUT"
+# "4" = "DOUBLE TAKE"
+# "3" = "ROUND HOUSE"
+# "2" = "FAST PACE"
+# "1" = "COCKED PISTOL"
 
 # ───────────────────────────────────────────────────────────────────────
 #  ZONES — pour le classement « zones les plus citées » du rapport 24 h.
