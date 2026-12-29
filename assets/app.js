@@ -279,17 +279,13 @@
           var b = document.createElement("button"), i = document.createElement("i"), t = document.createElement("span");
           b.type = "button"; b.setAttribute("aria-pressed", p.s === sel ? "true" : "false"); b.addEventListener("click", function () { choisir(p.s); });
           b.className = "echo-carte n" + p.m; b.title = p.n + " : " + p.c + " événement" + (p.c > 1 ? "s" : "") + ", niveau maximal N" + p.m;
-          p.r = Math.min(20, 5.5 + 2.4 * Math.sqrt(p.c)); i.style.width = i.style.height = 2 * p.r + "px"; i.style.backgroundImage = "conic-gradient(" + anneau(p.d) + ")"; i.appendChild(document.createElement("u")); b.style.setProperty("--r", p.r + "px");
+          p.r = Math.min(20, 5.5 + 2.4 * Math.sqrt(p.c)); i.style.width = i.style.height = 2 * p.r + "px"; b.style.setProperty("--r", p.r + "px");
           t.textContent = p.n + " " + p.c; b.appendChild(i); b.appendChild(t); calque.appendChild(b); p.el = b;
           return p;
         });
         if (net) dessiner(); else if (larg()) placer();
       }
     };
-  }
-  function anneau(d) {        // { domaine : nombre } → secteurs de couleur
-    var cles = Object.keys(d), tot = cles.reduce(function (a, k) { return a + d[k]; }, 0), t = 0;
-    return cles.map(function (k) { var a = t; t += 360 * d[k] / tot; return "var(--dm-" + k + ", var(--n1)) " + a.toFixed(1) + "deg " + t.toFixed(1) + "deg"; }).join(",") || "var(--n1) 0deg 360deg";
   }
 
   /* ——— articles lus ——— */
@@ -302,7 +298,7 @@
   var items = $$("#list .evt").map(function (el) {
     var id = el.getAttribute("data-id");
     if (lus.has(id)) el.classList.add("lu");
-    return { el: el, id: id, t: +el.getAttribute("data-t"), s: +el.getAttribute("data-s"), n: el.getAttribute("data-n"), dm: mots(el, "data-dm"),
+    return { el: el, id: id, t: +el.getAttribute("data-t"), s: +el.getAttribute("data-s"), n: el.getAttribute("data-n"),
              v: { n: [el.getAttribute("data-n")], d: mots(el, "data-d"), z: mots(el, "data-z"), ty: mots(el, "data-ty"), x: mots(el, "data-x") } };
   });
   var parId = {}; items.forEach(function (i) { parId[i.id] = i; });
@@ -443,11 +439,9 @@
   var monde = $("#console .monde"), LIEUX = JSON.parse(monde.getAttribute("data-lieux"));
   var carte = creerCarte(monde, function (z) { etat.f.z = etat.f.z.length === 1 && etat.f.z[0] === z ? [] : [z]; appliquer(); });
   function echos() {
-    var c = {}, m = {}, d = {};
-    visibles.forEach(function (i) { i.v.z.forEach(function (z) {
-      c[z] = (c[z] || 0) + 1; m[z] = Math.max(m[z] || 0, +i.n); d[z] = d[z] || {};
-      i.dm.forEach(function (k) { d[z][k] = (d[z][k] || 0) + 1; }); }); });
-    carte.points(LIEUX.filter(function (l) { return c[l.s]; }).map(function (l) { return { s: l.s, n: l.n, x: l.x, y: l.y, c: c[l.s], m: m[l.s], d: d[l.s] }; }),
+    var c = {}, m = {};
+    visibles.forEach(function (i) { i.v.z.forEach(function (z) { c[z] = (c[z] || 0) + 1; m[z] = Math.max(m[z] || 0, +i.n); }); });
+    carte.points(LIEUX.filter(function (l) { return c[l.s]; }).map(function (l) { return { s: l.s, n: l.n, x: l.x, y: l.y, c: c[l.s], m: m[l.s] }; }),
                  etat.f.z.length === 1 ? etat.f.z[0] : "");
   }
   var vues = $$("[data-vue]").filter(function (b) { return b !== document.body; });
@@ -476,7 +470,6 @@
       l.slice(0, 40).forEach(function (i) {
         var li = el("li", "n" + i.n + (choisi === i ? " sel" : "")), h = el("div", "ligne"), d = fmtDate(i.t), b = el("button", "lien", i.el.querySelector("h3 a").textContent);
         h.appendChild(el("b", "niv", "N" + i.n)); h.appendChild(el("span", "srce", i.el.querySelector(".src").textContent));
-        i.dm.forEach(function (k) { var s = el("i", "pt"); s.setAttribute("data-dm", k); h.appendChild(s); });
         h.appendChild(el("time", null, d.slice(0, 5) === jour ? d.slice(6) : d)); li.setAttribute("data-i", i.id);
         b.type = "button"; b.addEventListener("click", function () { choisir(i, li); });
         li.appendChild(h); li.appendChild(b); p.ul.appendChild(li);

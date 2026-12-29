@@ -339,7 +339,7 @@ def page_verrou(contenu: str, now) -> str:
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#0a0b0c">
+<meta name="theme-color" content="#090c0b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -946,7 +946,7 @@ def entete(cfg, titre: str, page: str, attrs: str = "", csp: str = "connect-src 
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; {csp}; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 {robots}
-<meta name="theme-color" content="#0a0b0c">
+<meta name="theme-color" content="#090c0b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1022,7 +1022,7 @@ def carte(e: Article, an: Analyseur, tz, mode: str = "veille") -> str:
     echos = "".join(f'<li><a href="{esc(x.lien)}" target="_blank" rel="noopener noreferrer">{esc(x.titre)}</a> '
                     f'<span class="src">{esc(court(x.source))}, {fmt_local(x.date, tz)}</span></li>' for x in e.echos)
     return (
-        f'<article class="evt n{e.niveau}" data-dm="{" ".join(map(slug, e.domaines))}" data-n="{e.niveau}" data-d="{" ".join(map(slug, cats))}" data-z="{" ".join(map(slug, lieux))}" '
+        f'<article class="evt n{e.niveau}" data-n="{e.niveau}" data-d="{" ".join(map(slug, cats))}" data-z="{" ".join(map(slug, lieux))}" '
         f'data-ty="{" ".join(map(slug, e.types))}" data-x="{" ".join(options)}" data-t="{int(e.date.timestamp()) if e.date else 0}" '
         f'data-s="{e.score:g}" data-c="{esc("|".join(chiffres))}" data-id="{e.uid}">'
         f'<time datetime="{e.date.isoformat() if e.date else ""}"><i>{fmt_local(e.date, tz, "%d/%m")}</i> {fmt_local(e.date, tz, "%H:%M")}</time>'
@@ -1100,8 +1100,7 @@ def lieu(nom: str, lat: float, lon: float, **k) -> dict:
 def console_html(cfg, titre: str, facettes: str, monde: str, vues: str, panneaux: str, cartes: str, per: str) -> str:
     pers = "".join(f'<button type="button" data-per="{v}" aria-pressed="{"true" if v == per else "false"}">{t}</button>'
                    for v, t in (("24", "24 h"), ("72", "3 j"), ("168", "7 j")))
-    legende = "".join(f'<span class="ln n{n}">N{n} {NIVEAUX[n].capitalize()}</span>' for n in (4, 3, 2, 1)) + "".join(
-        f'<span class="ld" data-dm="{slug(d)}">{esc(phrase(d))}</span>' for d in cfg["domaines"])
+    legende = "".join(f'<span class="ln n{n}">N{n} {NIVEAUX[n].capitalize()}</span>' for n in (4, 3, 2, 1))
     return f"""<section id="console" class="panel console">
 <div class="gauche">
 <section class="pan situation">
@@ -1115,7 +1114,7 @@ def console_html(cfg, titre: str, facettes: str, monde: str, vues: str, panneaux
     </aside>
     {vues}
   </div>
-  <p class="legende" title="Centre du repère : niveau le plus élevé. Anneau : répartition par domaine.">{legende}</p>
+  <p class="legende">{legende}<span class="aide">Repère : niveau le plus élevé de la zone ; taille selon le nombre d'événements</span></p>
   <div class="histo" id="histo" role="group" aria-label="Événements dans le temps"></div><div class="ech" id="ech" aria-hidden="true"></div>
 </section>
 <div class="grille">
@@ -1382,7 +1381,7 @@ def _png(n: int) -> bytes:
     """Icône radar dessinée en pur Python (aucune bibliothèque)."""
     import math, struct, zlib
     c, R = (n - 1) / 2, n * 0.42
-    G, D, BG = (214, 219, 224), (62, 68, 75), (10, 11, 12)
+    G, D, BG = (79, 208, 138), (30, 74, 52), (9, 12, 11)
     blips = [(40, .55, (240, 148, 60)), (200, .75, (240, 82, 82)), (120, .3, G)]
     blips = [(c + R * d * math.cos(math.radians(a)), c + R * d * math.sin(math.radians(a)), col) for a, d, col in blips]
     w = max(1.5, n / 90)
@@ -1442,8 +1441,8 @@ MANIFEST = r'''{
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0a0b0c",
-  "theme_color": "#0a0b0c",
+  "background_color": "#090c0b",
+  "theme_color": "#090c0b",
   "icons": [
     { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
