@@ -291,7 +291,8 @@ def url_site(cfg: dict) -> str:
 
 # ═══════════════════════════════════════════════════════════ verrou (board chiffré)
 # Mot de passe : secret GitHub VEILLE_MDP. Compression, AES-256-CBC puis HMAC-SHA256 ; clés PBKDF2 (600 000 tours).
-# Seuls briefing.html et les fichiers sans contenu (style, script, icônes, fond de carte) restent en clair.
+# Seuls b.html, briefing.html (coquilles vides) et les fichiers sans contenu (style, script, icônes, fond de carte) restent en clair.
+# partage/ contient des articles chiffrés un par un, chacun avec son propre code (voir plus bas).
 ITERATIONS = 600_000
 
 
@@ -327,6 +328,75 @@ def dechiffrer(d: dict) -> str:
     if not hmac.compare_digest(mac, hmac.new(_cles()[32:], iv + ct, "sha256").digest()):
         raise ValueError("mot de passe incorrect")
     return zlib.decompress(_aes("-d", ct, iv), -15).decode()
+
+
+# ═══════════════════════════════════════════════════════════ partage : liens de briefing courts
+# Chaque article affiché reçoit un code de 12 caractères, dérivé du mot de passe : impossible à deviner sans lui.
+# Son contenu est publié dans partage/xx.json, chiffré avec une clé tirée de ce code et rangé sous une empreinte.
+# Un lien de briefing ne contient donc que des codes et les commentaires ; qui n'a pas le lien ne peut rien lire.
+JOURS_PARTAGE = 60   # durée de vie d'un lien, à compter de la dernière apparition de l'article sur le site
+
+
+def code_partage(cfg: dict, lien: str) -> str:
+    secret = _cles()[32:] if cfg["general"].get("verrou") else b"demonstration"
+    return base64.urlsafe_b64encode(hmac.new(secret, b"partage:" + lien.encode(), "sha256").digest()[:9]).decode()
+
+
+def _empreinte(code: str) -> str:
+    return hashlib.sha256(code.encode()).hexdigest()[:20]
+
+
+def _sceller(code: str, contenu: list) -> str:
+    iv, cle = os.urandom(16), hashlib.sha256(b"cle:" + code.encode()).digest()
+    ct = subprocess.run(["openssl", "enc", "-e", "-aes-256-cbc", "-K", cle.hex(), "-iv", iv.hex()], capture_output=True, check=True,
+                        input=json.dumps(contenu, ensure_ascii=False, separators=(",", ":")).encode()).stdout
+    return base64.b64encode(iv + ct).decode()
+
+
+def charger_partage(cfg: dict, chemin: Path | None, hors_ligne: bool) -> dict:
+    """Articles déjà déposés, relus sur le site : { empreinte : [dernier jour vu, contenu chiffré] }."""
+    if chemin:
+        return json.loads(chemin.read_text(encoding="utf-8"))
+    url = url_site(cfg)
+    if hors_ligne or not url:
+        return {}
+    for essai in range(4):
+        try:
+            req = urllib.request.Request(url + "partage/tout.json", headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as rep:
+                return json.loads(rep.read(40 * 1024 * 1024))
+        except urllib.error.HTTPError as e:
+            if e.code == 404:      # premier passage : rien n'a encore été déposé
+                return {}
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(4)
+    # publier sans ces articles casserait les liens déjà envoyés
+    sys.exit("PARTAGE : dépôt des briefings illisible. Rien n'est publié, la page précédente reste en ligne.")
+
+
+def publier_partage(cfg: dict, evts: list, depot: dict, now: datetime, dest: Path):
+    jour = now.date().toordinal()
+    neufs = []
+    for e in {e.lien: e for e in evts}.values():
+        code = code_partage(cfg, e.lien)
+        emp = _empreinte(code)
+        if emp in depot:
+            depot[emp][0] = jour
+        else:
+            neufs.append((emp, code, [e.titre, e.lien, court(e.source), int(e.date.timestamp()) if e.date else 0, e.niveau]))
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for (emp, _, _), ct in zip(neufs, pool.map(lambda n: _sceller(n[1], n[2]), neufs)):
+            depot[emp] = [jour, ct]
+    depot = {k: v for k, v in sorted(depot.items()) if jour - v[0] <= JOURS_PARTAGE}
+    dest.mkdir()
+    (dest / "tout.json").write_text(json.dumps(depot, separators=(",", ":")), encoding="utf-8")
+    lots: dict[str, dict] = {}
+    for k, v in depot.items():
+        lots.setdefault(k[:2], {})[k] = v[1]
+    for p, lot in lots.items():
+        (dest / f"{p}.json").write_text(json.dumps(lot, separators=(",", ":")), encoding="utf-8")
+    print(f"Partage : {len(depot)} articles déposés, dont {len(neufs)} nouveaux")
 
 
 def page_verrou(contenu: str, now) -> str:
@@ -1024,7 +1094,7 @@ def carte(e: Article, an: Analyseur, tz, mode: str = "veille") -> str:
     return (
         f'<article class="evt n{e.niveau}" data-n="{e.niveau}" data-d="{" ".join(map(slug, cats))}" data-z="{" ".join(map(slug, lieux))}" '
         f'data-ty="{" ".join(map(slug, e.types))}" data-x="{" ".join(options)}" data-t="{int(e.date.timestamp()) if e.date else 0}" '
-        f'data-s="{e.score:g}" data-c="{esc("|".join(chiffres))}" data-id="{e.uid}">'
+        f'data-s="{e.score:g}" data-c="{esc("|".join(chiffres))}" data-k="{code_partage(an.cfg, e.lien)}" data-id="{e.uid}">'
         f'<time datetime="{e.date.isoformat() if e.date else ""}"><i>{fmt_local(e.date, tz, "%d/%m")}</i> {fmt_local(e.date, tz, "%H:%M")}</time>'
         f'<b class="niv">N{e.niveau}</b>'
         f'<h3><a href="{esc(e.lien)}" target="_blank" rel="noopener noreferrer">{an.surligner(e.titre)}</a></h3>'
@@ -1286,15 +1356,15 @@ def render_selection(cfg, now, tz) -> str:
     return entete(cfg, "Ma sélection", "selection") + f"""{barre(cfg, "selection")}
 <main><section class="panel page on">
 <h2>Ma sélection</h2>
-<div class="recue" id="recue" hidden><span>Sélection partagée reçue : <b id="recuetitre"></b><b id="recuen">0</b> élément(s).</span>
+<div class="recue" id="recue" hidden><span>Sélection reçue par lien : <b id="recuen">0</b> article(s).</span>
 <button type="button" id="importer" class="primary">Ajouter à ma sélection</button><button type="button" id="ignorer">Ignorer</button></div>
-<div class="seltools"><input type="text" id="seltitre" placeholder="Titre du briefing (ex. Point de situation du 4 décembre)" aria-label="Titre du briefing">
-<select id="seltri" aria-label="Tri"><option value="niveau">Tri : niveau</option><option value="date">Tri : date</option><option value="ajout">Tri : ordre d'ajout</option></select></div>
-<div class="seltools"><button type="button" id="partager" class="primary">Envoyer le briefing</button><button type="button" id="apercu">Aperçu</button>
-<button type="button" id="copier">Copier en texte</button><button type="button" id="imprimer">Imprimer / PDF</button><button type="button" id="vider">Tout vider</button><span class="g" id="selnb"></span></div>
+<div class="seltools"><button type="button" id="partager" class="primary">Partager le briefing</button><button type="button" id="copierlien">Copier le lien</button>
+<button type="button" id="copier">Copier en texte</button><button type="button" id="apercu">Aperçu</button><button type="button" id="vider">Tout vider</button>
+<span class="g" id="selnb"></span><select id="seltri" aria-label="Tri"><option value="niveau">Tri : niveau</option><option value="date">Tri : date</option><option value="ajout">Tri : ordre d'ajout</option></select></div>
 <div id="sel"></div>
 <p class="vide" id="selempty" hidden>Ta sélection est vide. Touche ☆ sur un événement de la console pour l'ajouter ici.</p>
-<p class="g">La sélection est enregistrée dans ce navigateur. Ouvre le lien du briefing sur un autre de tes appareils pour l'y retrouver.</p>
+<p class="g">La sélection est enregistrée dans ce navigateur. Ouvre le lien du briefing sur un autre de tes appareils pour l'y retrouver.
+Le lien reste valable au moins {JOURS_PARTAGE} jours.</p>
 </section></main>
 <script src="app.js?v={version_statique()}" defer></script>
 </body>
@@ -1302,17 +1372,15 @@ def render_selection(cfg, now, tz) -> str:
 """
 
 
-def render_briefing(cfg, now) -> str:
-    """Page « Briefing » : document clair et imprimable, contenu entièrement fourni par le lien (#z=…)."""
-    return entete(cfg, "Briefing de veille", "briefing", csp="connect-src 'self' blob:") + f"""<main><section class="panel sit on"><article class="doc">
-<header class="ent"><div><p>Veille, sources ouvertes</p><h1 id="brieftitre">Briefing</h1></div>
-<div class="brieftools"><button type="button" id="briefcopier">Copier en texte</button><button type="button" id="briefimprimer" class="imprimer">Imprimer / PDF</button></div></header>
-<p id="briefmeta" class="g">Chargement…</p>
-<div id="briefkpis"></div>
+def render_briefing(cfg) -> str:
+    """Page « Veille OSINT » reçue par les lecteurs : la sélection et les commentaires, rien d'autre. Coquille vide, remplie par le lien."""
+    return entete(cfg, "Veille OSINT", "briefing", csp="connect-src 'self' blob:").replace("</head>", """<meta property="og:title" content="Veille OSINT">
+<meta property="og:description" content="Sélection d'articles commentée">
+</head>""") + f"""<main><section class="panel sit on"><article class="doc">
+<h1>Veille OSINT</h1>
 <div id="brief"></div>
 <p class="vide" id="briefvide" hidden>Ce briefing est vide.</p>
-<p class="briefpied g">Sélection d'articles en sources ouvertes, classés automatiquement par règles, sans IA.
-Contenus © leurs éditeurs ; titres, courts extraits et liens vers les articles d'origine.</p>
+<p id="briefajout" hidden><a href="selection.html">Ajouter à ma sélection</a></p>
 </article></section></main>
 <script src="app.js?v={version_statique()}" defer></script>
 </body>
@@ -1507,6 +1575,7 @@ def main():
     ap.add_argument("--fixtures", type=Path, help="lire les flux dans ce dossier (tests)")
     ap.add_argument("--now", help="date ISO simulée (tests)")
     ap.add_argument("--memoire", type=Path, help="data.json précédent à utiliser comme mémoire (tests)")
+    ap.add_argument("--partage", type=Path, help="partage/tout.json précédent (tests)")
     ap.add_argument("--dechiffrer", type=Path, help="afficher un rapport archivé chiffré (VEILLE_MDP requis)")
     args = ap.parse_args()
 
@@ -1523,6 +1592,7 @@ def main():
         _cles()   # arrêt immédiat si le mot de passe manque : jamais de publication en clair par erreur
     print(f"{len(cfg['sources'])} sources")
     memoire = charger_memoire(cfg, args.memoire) if (args.memoire or not args.fixtures) else {}
+    depot = charger_partage(cfg, args.partage, bool(args.fixtures))
     articles, statut = collect(cfg, args.fixtures, memoire)
     INDICS[:] = lire_indicateurs(cfg, args.fixtures)
     if not any(s["ok"] for s in statut):
@@ -1617,7 +1687,9 @@ def main():
     else:
         (PUBLIC / "index.html").write_text(render_html(cfg, an, evts, statut, rap, now, tz), encoding="utf-8")
         (PUBLIC / "selection.html").write_text(render_selection(cfg, now, tz), encoding="utf-8")
-        (PUBLIC / "briefing.html").write_text(render_briefing(cfg, now), encoding="utf-8")
+        for nom in ("b.html", "briefing.html"):   # briefing.html : adresse des liens envoyés avant le 29/12/2026
+            (PUBLIC / nom).write_text(render_briefing(cfg), encoding="utf-8")
+        publier_partage(cfg, evts + zevts, depot, now, PUBLIC / "partage")
         if cfg.get("secteur"):
             (PUBLIC / "zones.html").write_text(render_theatres(cfg, an, zevts, now, tz, statut), encoding="utf-8")
     (PUBLIC / "data.json").write_text(to_json(evts, statut, rap, now, bruts), encoding="utf-8")
@@ -1630,7 +1702,7 @@ def main():
         (RAPPORTS / nom).write_text(chiffrer(md) if verrou else md, encoding="utf-8")
     if verrou:
         for f in PUBLIC.glob("*.html"):
-            if f.name != "briefing.html":
+            if f.name not in ("b.html", "briefing.html"):
                 f.write_text(page_verrou(chiffrer(f.read_text(encoding="utf-8")), now), encoding="utf-8")
         f = PUBLIC / "data.json"
         f.write_text(chiffrer(f.read_text(encoding="utf-8")), encoding="utf-8")

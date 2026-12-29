@@ -44,12 +44,15 @@
     var m = document.querySelector("main"); m.parentNode.insertBefore(b, m);
   })();
 
-  /* ——— encodage d'une sélection dans un lien (compressé si le navigateur le permet) ——— */
+  /* ——— liens de briefing ———
+     #CODES[.NOTES[.AJOUTS]] : un code de 12 caractères par article (son contenu est déposé chiffré dans partage/),
+     puis les commentaires compressés ; AJOUTS porte en entier les rares articles sans code. */
+  var SANS = "------------";
   function b64url(bytes) {
     var s = ""; for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
     return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   }
-  function unb64url(str) {
+  function unb64(str) {
     var s = atob(str.replace(/-/g, "+").replace(/_/g, "/")), out = new Uint8Array(s.length);
     for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
     return out;
@@ -58,32 +61,48 @@
     return new Response(new Blob([bytes]).stream().pipeThrough(new Stream("deflate-raw"))).arrayBuffer()
       .then(function (buf) { return new Uint8Array(buf); });
   }
-  function encoder(obj) {
-    var bytes = new TextEncoder().encode(JSON.stringify(obj));
-    if (window.CompressionStream) {
-      return flux(bytes, CompressionStream).then(function (z) { return "z=" + b64url(z); },
-                                                function () { return "s=" + b64url(bytes); });
-    }
-    return Promise.resolve("s=" + b64url(bytes));
+  function serrer(txt) { return txt ? flux(new TextEncoder().encode(txt), CompressionStream).then(b64url) : Promise.resolve(""); }
+  function ouvrir(str) { return str && str !== "0" ? flux(unb64(str), DecompressionStream).then(function (u) { return new TextDecoder().decode(u); }) : Promise.resolve(""); }
+  async function sha(txt) { return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(txt))); }
+
+  async function encoder(sel) {
+    var vieux = Date.now() / 1000 - 50 * 86400, entiers = [];
+    var codes = sel.map(function (s) {
+      if (s.k && s.t > vieux) return s.k;
+      entiers.push([s.titre, s.lien, s.source, s.t, s.niveau]); return SANS;
+    }).join("");
+    var notes = sel.map(function (s) { return (s.note || "").trim(); }).join("\u0001").replace(/\u0001+$/, "");
+    var n = await serrer(notes), e = await serrer(entiers.length ? JSON.stringify(entiers) : "");
+    var lien = codes + (n || e ? "." + n : "") + (e ? "." + e : "");
+    return /[-_]$/.test(lien) ? lien + ".0" : lien;      // certaines messageries coupent un tiret en fin de lien
   }
-  function decoderHash() {
-    var h = location.hash;
-    if (h.indexOf("#s=") === 0) {
-      try { return Promise.resolve(JSON.parse(new TextDecoder().decode(unb64url(h.slice(3))))); }
-      catch (e) { return Promise.reject(e); }
-    }
-    if (h.indexOf("#z=") === 0) {
-      if (!window.DecompressionStream) return Promise.reject(new Error("navigateur trop ancien"));
-      return flux(unb64url(h.slice(3)), DecompressionStream)
-        .then(function (u) { return JSON.parse(new TextDecoder().decode(u)); });
-    }
-    return Promise.resolve(null);
+  function article(x, note, k) {
+    return { id: k || x[1], k: k || "", titre: x[0], lien: x[1], source: x[2], t: x[3], niveau: x[4], note: note || "",
+             extrait: "", detail: "", domaines: [], zones: [], echos: [], ajoute: Date.now() };
   }
-  function depuisPayload(data) {
-    return (data.i || []).map(function (x) {
-      return { id: x[0], titre: x[1], lien: x[2], source: x[3], niveau: x[4], t: x[5], note: x[6] || "",
-               extrait: x[7] || "", detail: x[8] || "", domaines: x[9] || [], zones: [], echos: x[10] || [], ajoute: Date.now() };
-    });
+  var lots = {};
+  function lot(p, frais) {
+    if (!lots[p] || frais) lots[p] = fetch("partage/" + p + ".json", frais ? { cache: "reload" } : {}).then(function (r) { return r.ok ? r.json() : {}; });
+    return lots[p];
+  }
+  async function lire(k) {           // article déposé sous le code k, ou null s'il n'existe plus
+    var e = Array.from(await sha(k), function (b) { return ("0" + b.toString(16)).slice(-2); }).join("").slice(0, 20), p = e.slice(0, 2);
+    var c = (await lot(p))[e] || (await lot(p, true))[e]; if (!c) return null;
+    var u = unb64(c), cle = await crypto.subtle.importKey("raw", await sha("cle:" + k), "AES-CBC", false, ["decrypt"]);
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-CBC", iv: u.slice(0, 16) }, cle, u.slice(16))));
+  }
+  /* → { items, perdus } ou null si l'adresse ne contient pas de briefing */
+  async function decoderHash() {
+    var h = location.hash.slice(1), m = h.match(/^([sz])=(.+)$/);
+    if (m) {                          // liens envoyés avant le 29/12/2026
+      var d = JSON.parse(m[1] === "z" ? await ouvrir(m[2]) : new TextDecoder().decode(unb64(m[2])));
+      return { perdus: 0, items: (d.i || []).map(function (x) { return article([x[1], x[2], x[3], x[5], x[4]], x[6]); }) };
+    }
+    var p = h.split("."); if (!p[0] || p[0].length % 12 || !/^[\w.-]+$/.test(h)) { if (h) throw new Error("lien incomplet"); return null; }
+    var codes = p[0].match(/.{12}/g), notes = (await ouvrir(p[1])).split("\u0001"), entiers = JSON.parse(await ouvrir(p[2]) || "[]");
+    var l = await Promise.all(codes.map(function (k) { return k === SANS ? entiers.shift() : lire(k); }));
+    return { perdus: l.filter(function (x) { return !x; }).length,
+             items: l.map(function (x, i) { return x && article(x, notes[i], codes[i] === SANS ? "" : codes[i]); }).filter(Boolean) };
   }
 
   if (PAGE === "selection") { pageSelection(); return; }
@@ -308,7 +327,7 @@
   function cardData(el) {
     var a = el.querySelector("h3 a");
     return {
-      id: el.getAttribute("data-id"), titre: a.textContent.trim(), lien: a.href, source: el.querySelector(".src").textContent,
+      id: el.getAttribute("data-id"), k: el.getAttribute("data-k"), titre: a.textContent.trim(), lien: a.href, source: el.querySelector(".src").textContent,
       niveau: +el.getAttribute("data-n") || 1, t: +el.getAttribute("data-t") || 0,
       domaines: textes(el, ".tags .cat"), zones: textes(el, ".tags .zone"),
       extrait: el.querySelector(".ext").textContent.trim(), detail: (el.querySelector(".det") || {}).textContent || "",
@@ -341,6 +360,15 @@
     else { sel.push(cardData(el)); toast("Ajouté à ma sélection (" + sel.length + ")"); }
     setSel(sel); refreshStars();
   }
+  (function () {        // articles choisis avant l'arrivée des codes : complétés tant qu'ils sont affichés
+    var sel = getSel(), change = false, par = null;
+    sel.forEach(function (s) {
+      if (s.k) return;
+      if (!par) { par = {}; items.forEach(function (i) { par[i.el.querySelector("h3 a").href] = i.el.getAttribute("data-k"); }); }
+      if (par[s.lien]) { s.k = par[s.lien]; change = true; }
+    });
+    if (change) setSel(sel);
+  })();
   refreshStars();
   function suivreSel() { refreshStars(); updateCount(); }
   window.addEventListener("storage", function (e) { if (e.key === SEL_KEY) suivreSel(); });
@@ -589,33 +617,36 @@
   appliquer();
 
   /* ══════════════════════ PAGE MA SÉLECTION ══════════════════════ */
+  function noeud(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function lienVers(s) {
+    var a = noeud("a", null, s.titre);
+    if (/^https?:\/\//i.test(s.lien)) { a.href = s.lien; a.target = "_blank"; a.rel = "noopener noreferrer"; }
+    return a;
+  }
+
   function pageSelection() {
-    var list = $("#sel"), empty = $("#selempty"), titreIn = $("#seltitre"), tri = $("#seltri");
-    titreIn.value = load("veille.selection.titre", "");
+    var list = $("#sel"), empty = $("#selempty"), tri = $("#seltri");
     tri.value = load("veille.selection.tri", "niveau");
-    titreIn.addEventListener("input", function () { save("veille.selection.titre", titreIn.value); });
     tri.addEventListener("change", function () { save("veille.selection.tri", tri.value); render(); });
 
-    /* sélection reçue par un lien de partage (#s=… ou #z=…) */
+    /* sélection reçue par un lien de briefing */
     var recue = null;
-    decoderHash().then(function (data) {
-      if (!data) return;
-      recue = depuisPayload(data);
-      if (data.titre) $("#recuetitre").textContent = "« " + data.titre + " » — ";
-      $("#recuen").textContent = recue.length;
-      $("#recue").hidden = false;
-      render();
-    }, function () { toast("Lien de partage illisible"); });
+    decoderHash().then(function (d) {
+      if (!d || !d.items.length) return;
+      recue = d.items; $("#recuen").textContent = recue.length; $("#recue").hidden = false; render();
+    }).catch(function () { toast("Lien de briefing illisible"); });
+    function finRecue() { recue = null; $("#recue").hidden = true; history.replaceState(null, "", location.pathname); render(); }
     $("#importer").addEventListener("click", function () {
-      var sel = getSel(), ids = new Set(sel.map(function (s) { return s.id; })), n = 0;
-      (recue || []).forEach(function (r) { if (!ids.has(r.id)) { sel.push(r); n++; } });
-      setSel(sel); recue = null; $("#recue").hidden = true;
-      history.replaceState(null, "", location.pathname);
-      toast(n + " élément(s) importé(s)"); render();
+      var sel = getSel(), liens = new Set(sel.map(function (s) { return s.lien; })), n = 0;
+      recue.forEach(function (r) { if (!liens.has(r.lien)) { sel.push(r); n++; } });
+      setSel(sel); toast(n + " article" + (n > 1 ? "s" : "") + " ajouté" + (n > 1 ? "s" : "")); finRecue();
     });
-    $("#ignorer").addEventListener("click", function () {
-      recue = null; $("#recue").hidden = true; history.replaceState(null, "", location.pathname); render();
-    });
+    $("#ignorer").addEventListener("click", finRecue);
 
     function sorted(sel) {
       var s = sel.slice();
@@ -625,207 +656,98 @@
       return s;
     }
 
-    function el(tag, cls, text) {
-      var e = document.createElement(tag);
-      if (cls) e.className = cls;
-      if (text != null) e.textContent = text;
-      return e;
-    }
-
     function render() {
       var sel = recue || getSel();
-      list.textContent = "";
-      empty.hidden = sel.length !== 0;
-      $("#selnb").textContent = sel.length + " élément" + (sel.length > 1 ? "s" : "");
+      list.textContent = ""; empty.hidden = sel.length !== 0;
+      $("#selnb").textContent = sel.length + " article" + (sel.length > 1 ? "s" : "");
       sorted(sel).forEach(function (s) {
-        var art = el("article", "evt n" + s.niveau);
-        var lv = el("div", "lvl"); lv.appendChild(el("b", null, "N" + s.niveau)); lv.appendChild(el("span", null, NIV[s.niveau] || ""));
-        var body = el("div", "body");
-        var meta = el("div", "meta", fmtDate(s.t) + " · "); meta.appendChild(el("span", "src", s.source));
-        var h = el("h3"); var a = el("a", null, s.titre);
-        if (/^https?:\/\//i.test(s.lien)) { a.href = s.lien; a.target = "_blank"; a.rel = "noopener noreferrer"; }
-        h.appendChild(a);
-        body.appendChild(meta); body.appendChild(h);
-        if (s.extrait) body.appendChild(el("p", "ext", s.extrait));
-        if (s.domaines && s.domaines.length) {
-          var tg = el("div", "tags");
-          s.domaines.concat(s.zones || []).forEach(function (d) { tg.appendChild(el("span", "tag", d)); });
-          body.appendChild(tg);
-        }
-        if (!recue) {
-          var note = el("textarea", "note"); note.placeholder = "Ma note / commentaire…"; note.value = s.note || "";
-          note.rows = s.note ? 3 : 1;
+        var art = noeud("article", "evt n" + s.niveau), lv = noeud("div", "lvl"), body = noeud("div", "body"), h = noeud("h3");
+        lv.appendChild(noeud("b", null, "N" + s.niveau)); h.appendChild(lienVers(s));
+        body.appendChild(noeud("div", "meta", s.source + " · " + fmtDate(s.t))); body.appendChild(h);
+        if (recue) { if (s.note) body.appendChild(noeud("p", "ext", s.note)); }
+        else {
+          var note = noeud("textarea", "note"), rm = noeud("button", null, "Retirer"), actions = noeud("div", "selactions");
+          note.placeholder = "Mon commentaire"; note.setAttribute("aria-label", "Commentaire : " + s.titre); note.value = s.note || ""; note.rows = s.note ? 3 : 1;
           note.addEventListener("input", function () {
             var cur = getSel(), it = cur.find(function (x) { return x.id === s.id; });
             if (it) { it.note = note.value; save(SEL_KEY, cur); }
-            zone.hidden = !note.value.trim();
           });
-          /* détail : envoyé seulement si l'article est commenté ; modifiable avant l'envoi */
-          var zone = el("label", "detzone", "Détail envoyé aux lecteurs (modifiable)");
-          var det = el("textarea", "note"); det.rows = 5; det.value = s.detail || s.extrait || "";
-          det.placeholder = "La source ne fournit pas de texte : tu peux écrire un résumé ici.";
-          det.addEventListener("input", function () {
-            var cur = getSel(), it = cur.find(function (x) { return x.id === s.id; });
-            if (it) { it.detail = det.value; it.detailModifie = true; save(SEL_KEY, cur); }
-          });
-          zone.appendChild(det); zone.hidden = !(s.note || "").trim();
-          var rm = el("button", "rm", "Retirer"); rm.type = "button";
-          rm.addEventListener("click", function () {
-            setSel(getSel().filter(function (x) { return x.id !== s.id; })); render();
-          });
-          var actions = el("div", "selactions"); actions.appendChild(note); actions.appendChild(rm);
-          body.appendChild(actions); body.appendChild(zone);
-        } else if (s.note) {
-          body.appendChild(el("p", "ext", "Note : " + s.note));
+          rm.type = "button";
+          rm.addEventListener("click", function () { setSel(getSel().filter(function (x) { return x.id !== s.id; })); render(); });
+          actions.appendChild(note); actions.appendChild(rm); body.appendChild(actions);
         }
-        art.appendChild(lv); art.appendChild(body);
-        list.appendChild(art);
-      });
-    }
-
-    function asText() {
-      var sel = sorted(getSel());
-      var d = new Date(), p = function (n) { return (n < 10 ? "0" : "") + n; };
-      var out = [(titreIn.value || "SÉLECTION DE VEILLE") + " — " + p(d.getDate()) + "/" + p(d.getMonth() + 1) + "/" + d.getFullYear(), ""];
-      sel.forEach(function (s) {
-        out.push("[N" + s.niveau + " " + (NIV[s.niveau] || "") + "] " + s.titre);
-        out.push(s.source + " · " + fmtDate(s.t));
-        out.push(s.lien);
-        if ((s.note || "").trim() && (s.detail || s.extrait)) out.push(s.detail || s.extrait);
-        if (s.note) out.push("Note : " + s.note);
-        out.push("");
-      });
-      return out.join("\n");
-    }
-
-    function copy(txt, ok) {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(txt).then(function () { toast(ok); }, function () { fallback(txt, ok); });
-      } else fallback(txt, ok);
-    }
-    function fallback(txt, ok) {
-      var ta = el("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select();
-      try { document.execCommand("copy"); toast(ok); } catch (e) { toast("Copie impossible"); }
-      ta.remove();
-    }
-
-    $("#copier").addEventListener("click", function () {
-      if (!getSel().length) return toast("Sélection vide");
-      copy(asText(), "Texte copié : colle-le dans Notes ou un e-mail");
-    });
-    $("#imprimer").addEventListener("click", function () { window.print(); });
-    function lienBriefing() {
-      var sel = sorted(getSel());
-      if (!sel.length) { toast("Sélection vide"); return Promise.reject(); }
-      var payload = { titre: titreIn.value || "", cree: Date.now(), i: sel.map(function (s) {
-        var base = [s.id, s.titre, s.lien, s.source, s.niveau, s.t, s.note || "", (s.extrait || "").slice(0, 200)];
-        if (!(s.note || "").trim()) return base;
-        var det = s.detailModifie ? s.detail : (s.detail || s.extrait || "");
-        if (s.detailModifie && !det) base[7] = "";
-        return base.concat([det.slice(0, 1500), (s.domaines || []).concat(s.zones || []).slice(0, 6), s.echos || []]); }) };
-      return encoder(payload).then(function (code) {
-        return location.origin + location.pathname.replace(/[^\/]*$/, "") + "briefing.html#" + code;
-      });
-    }
-    $("#partager").addEventListener("click", function () {
-      lienBriefing().then(function (url) {
-        if (url.length > 8000) toast("Lien très long : certaines messageries peuvent le couper. Retire quelques articles.");
-        if (navigator.share) {
-          navigator.share({ title: titreIn.value || "Briefing de veille", url: url }).catch(function () {});
-        } else copy(url, "Lien du briefing copié : colle-le dans un message ou un e-mail");
-      }, function () {});
-    });
-    $("#apercu").addEventListener("click", function () {
-      var w = window.open("about:blank", "_blank");
-      lienBriefing().then(function (url) { if (w) w.location = url; else location.href = url; },
-                          function () { if (w) w.close(); });
-    });
-    $("#vider").addEventListener("click", function () {
-      if (!getSel().length) return;
-      if ($("#vider").getAttribute("data-confirm") === "1") {
-        setSel([]); render(); $("#vider").textContent = "Tout vider"; $("#vider").removeAttribute("data-confirm");
-        toast("Sélection vidée");
-      } else {
-        $("#vider").textContent = "Confirmer ?"; $("#vider").setAttribute("data-confirm", "1");
-        setTimeout(function () { $("#vider").textContent = "Tout vider"; $("#vider").removeAttribute("data-confirm"); }, 3000);
-      }
-    });
-    window.addEventListener("storage", function (e) { if (e.key === SEL_KEY) { render(); updateCount(); } });
-    window.addEventListener("pageshow", function (e) { if (e.persisted) { render(); updateCount(); } });
-    render();
-  }
-
-  /* ══════════════════════ PAGE BRIEFING (lecture seule, ouverte par un lien) ══════════════════════ */
-  function pageBriefing() {
-    var list = $("#brief"), vide = $("#briefvide");
-    function el(tag, cls, text) {
-      var e = document.createElement(tag);
-      if (cls) e.className = cls;
-      if (text != null) e.textContent = text;
-      return e;
-    }
-    decoderHash().then(function (data) {
-      if (!data || !(data.i || []).length) { vide.hidden = false; return; }
-      var items = depuisPayload(data);
-      var titre = data.titre || "Briefing de veille";
-      document.title = titre;
-      $("#brieftitre").textContent = titre;
-      var d = new Date(data.cree || Date.now()), p = function (n) { return (n < 10 ? "0" : "") + n; };
-      $("#briefmeta").textContent = items.length + " article" + (items.length > 1 ? "s" : "") + " sélectionné"
-        + (items.length > 1 ? "s" : "") + " · préparé le " + p(d.getDate()) + "/" + p(d.getMonth() + 1) + "/"
-        + d.getFullYear() + " à " + p(d.getHours()) + ":" + p(d.getMinutes());
-      var compte = { 4: 0, 3: 0, 2: 0, 1: 0 };
-      items.forEach(function (s) { compte[s.niveau] = (compte[s.niveau] || 0) + 1; });
-      [4, 3, 2, 1].forEach(function (n) {
-        var k = el("div", "kpi n" + n); k.appendChild(el("b", null, String(compte[n] || 0)));
-        k.appendChild(el("span", null, "N" + n + " " + NIV[n])); $("#briefkpis").appendChild(k);
-      });
-      items.forEach(function (s, i) {
-        var art = el("article", "evt n" + s.niveau);
-        var lv = el("div", "lvl"); lv.appendChild(el("b", null, "N" + s.niveau)); lv.appendChild(el("span", null, NIV[s.niveau] || ""));
-        var body = el("div", "body");
-        var meta = el("div", "meta", (i + 1) + " · " + fmtDate(s.t) + " · "); meta.appendChild(el("span", "src", s.source));
-        var h = el("h3"), a = el("a", null, s.titre);
-        if (/^https?:\/\//i.test(s.lien)) { a.href = s.lien; a.target = "_blank"; a.rel = "noopener noreferrer"; }
-        h.appendChild(a); body.appendChild(meta); body.appendChild(h);
-        if (s.detail || s.extrait) body.appendChild(el("p", s.detail ? "ext long" : "ext", s.detail || s.extrait));
-        if (s.domaines.length) {
-          var tg = el("div", "tags");
-          s.domaines.forEach(function (d) { tg.appendChild(el("span", "tag", d)); });
-          body.appendChild(tg);
-        }
-        if (s.echos.length) {
-          var ul = el("ul", "concord");
-          s.echos.forEach(function (x) {
-            if (!/^https?:\/\//i.test(x[2])) return;
-            var li = el("li"), l = el("a", null, x[0]); l.href = x[2]; l.target = "_blank"; l.rel = "noopener noreferrer";
-            li.appendChild(l); li.appendChild(el("span", "src", " · " + x[1])); ul.appendChild(li);
-          });
-          body.appendChild(el("p", "concord-t", "Aussi rapporté par :")); body.appendChild(ul);
-        }
-        if (s.note) { var n = el("p", "commentaire"); n.appendChild(el("b", null, "Commentaire : ")); n.appendChild(document.createTextNode(s.note)); body.appendChild(n); }
         art.appendChild(lv); art.appendChild(body); list.appendChild(art);
       });
-      $("#briefcopier").addEventListener("click", function () {
-        var out = [titre, $("#briefmeta").textContent, ""];
-        items.forEach(function (s) {
-          out.push("[N" + s.niveau + " " + (NIV[s.niveau] || "") + "] " + s.titre);
-          out.push(s.source + " · " + fmtDate(s.t)); out.push(s.lien);
-          if (s.detail) out.push(s.detail);
-          if (s.note) out.push("Commentaire : " + s.note);
-          out.push("");
-        });
-        var txt = out.join("\n");
-        if (navigator.clipboard && navigator.clipboard.writeText)
-          navigator.clipboard.writeText(txt).then(function () { toast("Texte copié"); }, function () { toast("Copie impossible"); });
+    }
+
+    function lienBriefing() {
+      return encoder(sorted(getSel())).then(function (code) {
+        return location.origin + location.pathname.replace(/[^\/]*$/, "") + (/\.github\.io$/.test(location.hostname) ? "b" : "b.html") + "#" + code;
       });
-      $("#briefimprimer").addEventListener("click", function () { window.print(); });
-      /* visible seulement sur un appareil où le board est déverrouillé (le tien) */
-      var cle = null; try { cle = localStorage.getItem("veille.cle") || sessionStorage.getItem("veille.cle"); } catch (e) { /* ignoré */ }
-      if (cle) {
-        var imp = el("a", null, "Ajouter à ma sélection"); imp.href = "selection.html" + location.hash;
-        $(".briefpied").appendChild(document.createTextNode(" · ")); $(".briefpied").appendChild(imp);
+    }
+    /* Safari n'autorise la copie que dans la foulée du clic : on lui confie la promesse */
+    function copier(promesse, ok) {
+      function secours() {
+        promesse.then(function (txt) {
+          var ta = noeud("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select();
+          var fait = false; try { fait = document.execCommand("copy"); } catch (e) { /* ignoré */ }
+          ta.remove(); toast(fait ? ok : "Copie impossible");
+        });
       }
-    }, function () { vide.hidden = false; vide.textContent = "Ce lien de briefing est illisible ou incomplet (il a peut-être été coupé lors de l'envoi)."; });
+      if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+        var blob = promesse.then(function (t) { return new Blob([t], { type: "text/plain" }); });
+        navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]).then(function () { toast(ok); }, secours);
+      } else secours();
+    }
+    function siPlein(f) { return function () { if (getSel().length) f(); else toast("Sélection vide"); }; }
+    var pret = "";                   // lien préparé d'avance : le menu de partage doit s'ouvrir dès le clic
+    function preparer() { if (getSel().length) lienBriefing().then(function (u) { pret = u; }); }
+    list.addEventListener("input", preparer); $("#partager").addEventListener("pointerdown", preparer);
+
+    $("#partager").addEventListener("click", siPlein(function () {
+      if (navigator.share && pret) navigator.share({ title: "Veille OSINT", url: pret }).catch(function (e) { if (e.name !== "AbortError") copier(lienBriefing(), "Lien copié"); });
+      else copier(lienBriefing(), "Lien copié : colle-le dans un message");
+    }));
+    $("#copierlien").addEventListener("click", siPlein(function () { copier(lienBriefing(), "Lien copié"); }));
+    $("#copier").addEventListener("click", siPlein(function () {
+      copier(lienBriefing().then(function (url) {
+        return ["VEILLE OSINT", ""].concat(sorted(getSel()).map(function (s) {
+          return "• " + s.titre + " (" + s.source + ", " + fmtDate(s.t).slice(0, 5) + ")" + ((s.note || "").trim() ? "\n  → " + s.note.trim() : ""); }),
+          ["", "Articles : " + url]).join("\n");
+      }), "Texte copié");
+    }));
+    $("#apercu").addEventListener("click", siPlein(function () {
+      var w = window.open("about:blank", "_blank");
+      lienBriefing().then(function (url) { if (w) w.location = url; else location.href = url; });
+    }));
+    $("#vider").addEventListener("click", function () {
+      var b = $("#vider"); if (!getSel().length) return;
+      if (b.getAttribute("data-confirm")) { setSel([]); render(); toast("Sélection vidée"); b.textContent = "Tout vider"; b.removeAttribute("data-confirm"); return; }
+      b.textContent = "Confirmer ?"; b.setAttribute("data-confirm", "1");
+      setTimeout(function () { b.textContent = "Tout vider"; b.removeAttribute("data-confirm"); }, 3000);
+    });
+    function rafraichir() { render(); updateCount(); preparer(); }
+    window.addEventListener("storage", function (e) { if (e.key === SEL_KEY) rafraichir(); });
+    window.addEventListener("pageshow", function (e) { if (e.persisted) rafraichir(); });
+    render(); preparer(); tri.addEventListener("change", preparer);
+  }
+
+  /* ══════════════════════ PAGE « VEILLE OSINT » (lecture seule, ouverte par un lien) ══════════════════════ */
+  function pageBriefing() {
+    var list = $("#brief"), vide = $("#briefvide");
+    window.addEventListener("hashchange", function () { location.reload(); });
+    decoderHash().then(function (d) {
+      if (!d || !d.items.length && !d.perdus) { vide.hidden = false; return; }
+      d.items.forEach(function (s) {
+        var art = noeud("article", "lu-brief"), h = noeud("h2");
+        h.appendChild(lienVers(s)); art.appendChild(h); art.appendChild(noeud("p", "g", s.source + " · " + fmtDate(s.t)));
+        if (s.note) art.appendChild(noeud("p", "commentaire", s.note));
+        list.appendChild(art);
+      });
+      if (d.perdus) { vide.hidden = false; vide.textContent = d.perdus + " article" + (d.perdus > 1 ? "s ne sont plus disponibles" : " n'est plus disponible") + " : ce lien a expiré."; }
+      /* visible seulement sur un appareil où le site est déverrouillé (le tien) */
+      var cle = null; try { cle = localStorage.getItem("veille.cle") || sessionStorage.getItem("veille.cle"); } catch (e) { /* ignoré */ }
+      if (cle) { $("#briefajout").hidden = false; $("#briefajout a").href = "selection.html" + location.hash; }
+    }).catch(function () { vide.hidden = false; vide.textContent = "Ce lien est illisible ou incomplet : il a peut-être été coupé lors de l'envoi."; });
   }
 })();
