@@ -37,6 +37,7 @@ indexation_moteurs = false   # false = la page demande à Google & co. de ne pas
 #            "coeur"  = source spécialisée : tout est gardé sauf histoire et politique intérieure
 #            "geo"    = revue géopolitique : il faut en plus un sujet ou une zone stratégique dans le titre
 #            "strict" = (par défaut) il faut un vrai sujet conflit / armée / renseignement
+#  agence  = true pour une agence de presse : badge DÉPÊCHE, encadré « Dépêches d'agence » et filtre du fil.
 #  Pour désactiver une source : mettre un # devant ses 4 lignes.
 # ───────────────────────────────────────────────────────────────────────
 
@@ -112,6 +113,7 @@ url = "https://news.google.com/rss/search?q=site:reuters.com/world+when:1d&hl=en
 domaine = "GÉOPOLITIQUE"
 langue = "en"
 remarque = "Agence de presse ; collecte indirecte (Google Actualités)"
+agence = true
 filtre = true   # source généraliste : seuls les articles dans tes thématiques sont gardés
 
 [[sources]]
@@ -121,6 +123,36 @@ domaine = "GÉOPOLITIQUE"
 langue = "en"
 filtre = true   # source généraliste : seuls les articles dans tes thématiques sont gardés
 remarque = "Radio publique américaine, rubrique internationale"
+
+# —— Ajouts du 29/12/2026 : dépêches d'agence ——
+# L'AFP ne propose pas de flux public. France 24 publie ses dépêches dans « Info en continu » : on les lit
+# par Google Actualités, car le site de France 24 bloque les serveurs de GitHub.
+[[sources]]
+nom = "AFP (via France 24 et Google Actualités)"
+url = "https://news.google.com/rss/search?q=site:france24.com/fr/info-en-continu+when:1d&hl=fr&gl=FR&ceid=FR:fr"
+domaine = "GÉOPOLITIQUE"
+langue = "fr"
+remarque = "Agence de presse française ; dépêches reprises par France 24, collecte indirecte (Google Actualités)"
+filtre = true   # source généraliste : seuls les articles dans tes thématiques sont gardés
+agence = true
+
+[[sources]]
+nom = "AP (via Google Actualités)"
+url = "https://news.google.com/rss/search?q=site:apnews.com/article+when:1d&hl=en-US&gl=US&ceid=US:en"
+domaine = "GÉOPOLITIQUE"
+langue = "en"
+remarque = "Associated Press, agence de presse américaine ; collecte indirecte (Google Actualités)"
+filtre = true   # source généraliste : seuls les articles dans tes thématiques sont gardés
+agence = true
+
+[[sources]]
+nom = "CNA – Focus Taiwan"
+url = "https://feeds.feedburner.com/rsscna/engnews"
+domaine = "GÉOPOLITIQUE"
+langue = "en"
+remarque = "Agence de presse nationale taïwanaise (financement public) : point de vue taïwanais"
+filtre = true   # source généraliste : seuls les articles dans tes thématiques sont gardés
+agence = true
 
 # —— Chine / Indo-Pacifique ——
 [[sources]]
@@ -271,6 +303,32 @@ domaine = "DÉFENSE"
 langue = "en"
 perimetre = "coeur"
 remarque = "Presse spécialisée britannique : armements, armées ; articles en partie payants ; collecte indirecte (Google Actualités)"
+
+# —— Ajouts du 29/12/2026 : renseignement et criminalité transnationale ——
+[[sources]]
+nom = "The Cipher Brief"
+url = "https://www.thecipherbrief.com/feed"
+domaine = "RENSEIGNEMENT"
+langue = "en"
+perimetre = "geo"
+bonus = -2
+remarque = "Site américain ; tribunes et analyses, souvent d'anciens responsables du renseignement"
+
+[[sources]]
+nom = "Intelligence Online (via Google Actualités)"
+url = "https://news.google.com/rss/search?q=site:intelligenceonline.com+when:7d&hl=en-US&gl=US&ceid=US:en"
+domaine = "RENSEIGNEMENT"
+langue = "en"
+perimetre = "coeur"
+remarque = "Lettre spécialisée française sur les services de renseignement ; articles payants, collecte indirecte (Google Actualités)"
+
+[[sources]]
+nom = "OCCRP"
+url = "https://www.occrp.org/en/feed"
+domaine = "SÉCURITÉ"
+langue = "en"
+bonus = -1
+remarque = "Consortium de journalistes d'investigation : crime organisé, corruption, réseaux financiers"
 
 # —— Ajouts du 08/12/2026 : militaire, renseignement, conflits ——
 [[sources]]
@@ -572,6 +630,17 @@ territoire = "Sahel (Mali, Niger, Burkina)"
 remarque = "Radio d'information indépendante basée au Mali"
 
 # —— EN RÉSERVE ——
+# Agence d'État ukrainienne : flux actif (vérifié le 29/12/2026), mais source partie au conflit. Ses bilans quotidiens
+# de pertes russes (« 1 600 tués ») gonfleraient le score et l'état global. À activer en connaissance de cause.
+# [[sources]]
+# nom = "Ukrinform"
+# url = "https://www.ukrinform.net/rss/block-lastnews"
+# domaine = "DÉFENSE"
+# langue = "en"
+# filtre = true
+# agence = true
+# bonus = -2
+#
 # Le CERT-FR (ANSSI) liste ces flux sur https://cert.cyber.gouv.fr/flux-rss/
 # mais ils répondaient « 404 » le 03/12/2026 (migration du site en cours ?).
 # Retire les # quand ils remarchent : les alertes CERT-FR = failles activement exploitées.

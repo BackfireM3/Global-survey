@@ -28,6 +28,7 @@ import sys
 import time
 import tomllib
 import unicodedata
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
@@ -156,6 +157,7 @@ class Article:
     filtre: bool = False          # source généraliste : ne garder que les articles dans le périmètre
     pertinent: bool = True
     local: bool = False           # source locale (page Zones FR)
+    agence: bool = False          # agence de presse : fil DÉPÊCHES
     zones_seul: bool = False      # n'alimente que la page Zones FR
     territoire: str = ""          # territoire par défaut (sources locales)
     influence: list[str] = field(default_factory=list)   # territoires d'influence française cités
@@ -189,12 +191,19 @@ def fetch(url: str) -> bytes:
             req = urllib.request.Request(url, headers={
                 "User-Agent": USER_AGENT,
                 "Accept": "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8",
+                "Accept-Encoding": "gzip",
             })
             with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
                 data = r.read(MAX_BYTES + 1)
+            if data[:2] == b"\x1f\x8b":   # réponse compressée ; la taille décompressée reste bornée
+                data = zlib.decompressobj(31).decompress(data, MAX_BYTES + 1)
             if len(data) > MAX_BYTES:
                 raise ValueError("flux trop volumineux")
             return data
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code in (400, 401, 403, 404, 410):   # refus définitif : inutile d'insister
+                break
         except Exception as e:  # noqa: BLE001
             last = e
     raise last
@@ -910,6 +919,24 @@ def barres_svg(items: list[tuple[str, int]], cls: str = "") -> str:
     return "\n".join(rows)
 
 
+def depeche_de(e: Article) -> Article | None:
+    """La dépêche d'agence du groupe (l'événement lui-même ou une source concordante)."""
+    return next((x for x in [e] + e.echos if x.agence), None)
+
+
+def telex_html(evts: list[Article], an: Analyseur, tz, now: datetime, n: int = 14) -> str:
+    """Dernières dépêches d'agence (72 h), de la plus récente à la plus ancienne."""
+    deps = [(d, e) for e in evts if (d := depeche_de(e)) and d.date and d.date >= now - timedelta(hours=72)]
+    deps.sort(key=lambda de: de[0].date, reverse=True)
+    jour = now.astimezone(tz).date()
+    lignes = "".join(
+        f'<li class="n{e.niveau}"><time datetime="{d.date.isoformat()}">'
+        f'{fmt_local(d.date, tz, "%H:%M" if d.date.astimezone(tz).date() == jour else "%d/%m")}</time>'
+        f'<span class="lt"><a href="{esc(d.lien)}" target="_blank" rel="noopener noreferrer">{an.surligner(d.titre)}</a> '
+        f'<span class="src">{esc(re.sub(r" *[(–].*$", "", d.source))}</span></span></li>' for d, e in deps[:n])
+    return lignes or '<li class="vide">Aucune dépêche sur 72 h.</li>'
+
+
 def carte(e: Article, an: Analyseur, tz, mode: str = "veille") -> str:
     ts = int(e.date.timestamp()) if e.date else 0
     fr_attr = ""
@@ -938,8 +965,10 @@ def carte(e: Article, an: Analyseur, tz, mode: str = "veille") -> str:
         zones = "".join(f'<span class="tag zone">{esc(z)}</span>' for z in e.influence[:4])
         fr_attr = f' data-fr="{1 if e.lien_fr else 0}"'
     else:
-        doms = " ".join(slug(d) for d in e.domaines)
-        tags = "".join(f'<span class="tag">{esc(d)}</span>' for d in e.domaines)
+        dep = depeche_de(e) is not None
+        doms = " ".join([slug(d) for d in e.domaines] + (["depeche"] if dep else []))
+        tags = ('<span class="tag dep">DÉPÊCHE</span>' if dep else "") + "".join(
+            f'<span class="tag">{esc(d)}</span>' for d in e.domaines)
         zones = "".join(f'<span class="tag zone">{esc(z)}</span>' for z in e.zones[:4])
     echos = ""
     if e.echos:
@@ -976,8 +1005,8 @@ def ligne_courte(e: Article, an: Analyseur, tz) -> str:
     if getattr(e, "forces_fr", False):
         plus += ' <span class="frc">FORCES FR</span>'
     return (f'<li class="n{e.niveau}"><span class="pill">N{e.niveau}</span> '
-            f'<a href="{esc(e.lien)}" target="_blank" rel="noopener noreferrer">{an.surligner(e.titre)}</a>'
-            f'{plus} <span class="src">· {esc(e.source)} · {fmt_local(e.date, tz, "%H:%M")}</span></li>')
+            f'<span class="lt"><a href="{esc(e.lien)}" target="_blank" rel="noopener noreferrer">{an.surligner(e.titre)}</a>'
+            f'{plus}</span> <span class="src">{esc(e.source)} · {fmt_local(e.date, tz, "%H:%M")}</span></li>')
 
 
 
@@ -1057,7 +1086,8 @@ def render_html(cfg, an, evts, statut, rap, now, tz) -> str:
     pn = rap["par_niveau"]
 
     niveaux_html = "".join(
-        f'<div class="kpi n{n}"><b>{pn[n]}</b><span>N{n} {NIVEAUX[n]}</span></div>' for n in (4, 3, 2, 1))
+        f'<a class="kpi n{n}" href="#fil" data-lvl="{n}" title="Ouvrir le fil à partir de ce niveau (24 h)">'
+        f'<b>{pn[n]}</b><span>N{n} {NIVEAUX[n]}</span></a>' for n in (4, 3, 2, 1))
     majeurs = "".join(ligne_courte(e, an, tz) for e in rap["majeurs"]) or \
         '<li class="vide">Aucun événement de niveau N3 ou N4 sur la période.</li>'
     par_dom = ""
@@ -1066,6 +1096,8 @@ def render_html(cfg, an, evts, statut, rap, now, tz) -> str:
                     + "".join(ligne_courte(e, an, tz) for e in lst) + "</ul></div>")
     chips = "".join(f'<button type="button" class="chip" data-dom="{slug(d)}" aria-pressed="false">{esc(d)}</button>'
                     for d in cfg["domaines"])
+    if any(s.get("agence") for s in cfg["sources"]):
+        chips = '<button type="button" class="chip dep" data-dom="depeche" aria-pressed="false">DÉPÊCHES</button>' + chips
     cartes = "\n".join(carte(e, an, tz) for e in evts)
     sources_rows = lignes_sources(statut, tz)
     seuils = cfg["niveaux"]
@@ -1120,7 +1152,10 @@ def render_html(cfg, an, evts, statut, rap, now, tz) -> str:
   <p class="sub">Du {fmt_local(rap["debut"], tz, "%d/%m %H:%M")} au {fmt_local(rap["fin"], tz, "%d/%m %H:%M")} (heure de Paris)
    · {rap["total"]} événements distincts · état global : <b class="etat-txt t{rap["tempo"]["cran"]}">{(str(rap["tempo"]["cran"]) + "/5 ") if rap["tempo"]["cran"] else ""}{rap["etat"]}</b></p>
   <div class="kpis">{niveaux_html}</div>
-  <div class="box essentiel"><h3>L'ESSENTIEL — ÉVÉNEMENTS MAJEURS (N4–N3)</h3><ul class="courte">{majeurs}</ul></div>
+  <div class="une">
+    <div class="box essentiel"><h3>L'ESSENTIEL — ÉVÉNEMENTS MAJEURS (N4–N3)</h3><ul class="courte">{majeurs}</ul></div>
+    <div class="box telex"><h3>DÉPÊCHES D'AGENCE</h3><ul class="courte" tabindex="0" aria-label="Dernières dépêches">{telex_html(evts, an, tz, now)}</ul></div>
+  </div>
   {carte_html(cfg, evts, an, tz, now)}
   <div class="grid2">
     <div class="box"><h3>ZONES LES PLUS CITÉES</h3>{barres_svg(rap["zones"])}</div>
@@ -1132,7 +1167,7 @@ def render_html(cfg, an, evts, statut, rap, now, tz) -> str:
 <section id="fil" class="panel">
   <h2>&gt; FIL DE VEILLE</h2>
   <form class="filters" role="search" id="filters">
-    <input type="search" id="q" placeholder="rechercher…" autocomplete="off" aria-label="Rechercher">
+    <input type="search" id="q" placeholder="rechercher…" title="Raccourci clavier : /" autocomplete="off" aria-label="Rechercher">
     <select id="lvl" aria-label="Niveau minimal">
       <option value="1">Tous niveaux</option><option value="2">≥ N2 MODÉRÉ</option>
       <option value="3">≥ N3 ÉLEVÉ</option><option value="4">N4 CRITIQUE</option>
@@ -1360,7 +1395,7 @@ def render_zones(cfg, an, zevts, now, tz, statut=()) -> str:
   {carte_box}
   <h2>&gt; FIL ZONES D'INFLUENCE</h2>
   <form class="filters" role="search" id="filters">
-    <input type="search" id="q" placeholder="rechercher…" autocomplete="off" aria-label="Rechercher">
+    <input type="search" id="q" placeholder="rechercher…" title="Raccourci clavier : /" autocomplete="off" aria-label="Rechercher">
     <select id="lvl" aria-label="Niveau minimal">
       <option value="1">Tous niveaux</option><option value="2">≥ N2 MODÉRÉ</option>
       <option value="3">≥ N3 ÉLEVÉ</option><option value="4">N4 CRITIQUE</option>
@@ -1647,7 +1682,7 @@ def render_theatres(cfg, an, zevts, now, tz, statut=()) -> str:
   <div class="theatres">{fiches}</div>
   <h2 id="fil-h">&gt; FIL DÉFENSE &amp; SÉCURITÉ</h2>
   <form class="filters" role="search" id="filters">
-    <input type="search" id="q" placeholder="rechercher…" autocomplete="off" aria-label="Rechercher">
+    <input type="search" id="q" placeholder="rechercher…" title="Raccourci clavier : /" autocomplete="off" aria-label="Rechercher">
     <select id="lvl" aria-label="Niveau minimal">
       <option value="1">Tous niveaux</option><option value="2">≥ N2 MODÉRÉ</option>
       <option value="3">≥ N3 ÉLEVÉ</option><option value="4">N4 CRITIQUE</option>
@@ -1798,7 +1833,10 @@ STYLE_CSS = r'''/* VEILLE STRATÉGIQUE — thème écran radar (phosphore vert s
   --g: #39ff7a;        /* phosphore */
   --g2: #22c55e;
   --dim: #7dbd94;
-  --faint: #5a9170;
+  --faint: #6aa381;
+  --txt: #d6efdf;      /* titres et textes à lire ; le vert vif est réservé aux signaux et aux éléments actifs */
+  --fr: #7fb8ff;       /* forces françaises */
+  --r: 4px;
   --n4: #ff3b3b;       /* critique */
   --n3: #ffb000;       /* élevé (ambre) */
   --n2: #39ff7a;       /* modéré */
@@ -1811,8 +1849,8 @@ html { -webkit-text-size-adjust: 100%; background: #000; }
 body {
   margin: 0; min-height: 100vh;
   background:
-    linear-gradient(rgba(57,255,122,.035) 1px, transparent 1px) 0 0 / 100% 28px,
-    linear-gradient(90deg, rgba(57,255,122,.035) 1px, transparent 1px) 0 0 / 28px 100%,
+    linear-gradient(rgba(57,255,122,.022) 1px, transparent 1px) 0 0 / 100% 28px,
+    linear-gradient(90deg, rgba(57,255,122,.022) 1px, transparent 1px) 0 0 / 28px 100%,
     radial-gradient(ellipse 120% 600px at top, #04140a 0%, #000 100%) no-repeat, #000;
   color: var(--g); font: 14px/1.5 var(--mono); letter-spacing: .2px;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
@@ -1824,11 +1862,11 @@ mark { background: rgba(255,176,0,.18); color: #ffd27a; padding: 0 2px; border-r
 
 /* lignes de balayage CRT, très discrètes */
 .crt { pointer-events: none; position: fixed; inset: 0; z-index: 50;
-  background: repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px); opacity: .35; }
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px); opacity: .1; }
 
 /* ——— en-tête ——— */
 .hud { display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
-  padding: 16px 20px; border-bottom: 1px solid var(--line2); background: rgba(0,0,0,.6); }
+  padding: 14px max(20px, calc(50% - 660px)); border-bottom: 1px solid var(--line); background: rgba(0,0,0,.6); }
 .scope { position: relative; width: 58px; height: 58px; flex: none; border-radius: 50%;
   border: 1px solid var(--g2); box-shadow: var(--glow), inset 0 0 12px rgba(57,255,122,.25);
   background:
@@ -1844,10 +1882,11 @@ h1 { margin: 0; font-size: 20px; letter-spacing: 3px; text-shadow: var(--glow); 
 .cur { animation: blink 1.1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 .ttl p { margin: 2px 0 0; color: var(--dim); font-size: 12px; }
-.status { display: flex; gap: 6px; margin: 0; flex-wrap: wrap; }
-.status div { border: 1px solid var(--line2); padding: 4px 10px; min-width: 78px; background: var(--panel); }
+.status { display: flex; gap: 1px; margin: 0; flex-wrap: wrap; background: var(--line); border: 1px solid var(--line);
+  border-radius: var(--r); overflow: hidden; }
+.status div { flex: 1 0 auto; padding: 6px 12px; min-width: 78px; background: var(--panel); }
 .status dt { color: var(--dim); font-size: 10px; letter-spacing: 1.5px; }
-.status dd { margin: 0; font-size: 14px; font-weight: 700; }
+.status dd { margin: 0; font-size: 14px; font-weight: 700; color: var(--txt); font-variant-numeric: tabular-nums; }
 .etat.veille dd { color: var(--g); }
 .etat.vigilance { border-color: var(--n3); } .etat.vigilance dd { color: var(--n3); }
 .etat.alerte { border-color: var(--n4); } .etat.alerte dd { color: var(--n4); }
@@ -1860,23 +1899,26 @@ h1 { margin: 0; font-size: 20px; letter-spacing: 3px; text-shadow: var(--glow); 
 .etat .jauge i { flex: 1; height: 3px; background: var(--line); }
 .etat.t1 dd, .etat-txt.t1 { color: var(--dim); }
 .etat.t2 dd, .etat-txt.t2 { color: var(--g); }
-.etat.t3 dd, .etat-txt.t3 { color: #c8f05a; } .etat.t3 { border-color: #6f8a2e; }
-.etat.t4 dd, .etat-txt.t4 { color: var(--n3); } .etat.t4 { border-color: var(--n3); }
-.etat.t5 dd, .etat-txt.t5 { color: var(--n4); } .etat.t5 { border-color: var(--n4); }
+.etat.t3 dd, .etat-txt.t3 { color: #c8f05a; } 
+.etat.t4 dd, .etat-txt.t4 { color: var(--n3); } .status .etat.t4 { background: #1c1400; }
+.etat.t5 dd, .etat-txt.t5 { color: var(--n4); } .status .etat.t5 { background: #240808; }
 .etat.t1 .jauge i.on { background: var(--dim); } .etat.t2 .jauge i.on { background: var(--g); }
 .etat.t3 .jauge i.on { background: #c8f05a; } .etat.t4 .jauge i.on { background: var(--n3); }
 .etat.t5 .jauge i.on { background: var(--n4); }
 
 /* ——— onglets ——— */
-.tabs { display: flex; gap: 0; border-bottom: 1px solid var(--line2); position: sticky; top: 0; z-index: 10;
-  background: rgba(0,0,0,.95); overflow-x: auto; }
-.tabs a { padding: 11px 18px; color: var(--dim); letter-spacing: 1.5px; font-size: 13px; white-space: nowrap;
-  border-right: 1px solid var(--line); }
-.tabs a.on { color: var(--bg); background: var(--g); text-shadow: none; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10;
+  padding: 0 max(8px, calc(50% - 672px)); background: rgba(0,6,3,.86); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  overflow-x: auto; scrollbar-width: none; }
+.tabs a { padding: 13px 14px 11px; color: var(--dim); letter-spacing: 1.5px; font-size: 13px; white-space: nowrap;
+  border-bottom: 2px solid transparent; transition: color .15s, border-color .15s; }
+.tabs a:hover { color: var(--txt); }
+.tabs a.on { color: var(--g); border-bottom-color: var(--g); text-shadow: var(--glow); }
 .tabs a:hover { text-decoration: none; }
 .cnt { opacity: .75; font-size: 11px; }
 
-main { max-width: 1180px; margin: 0 auto; padding: 18px 20px 40px; }
+main { max-width: 1360px; margin: 0 auto; padding: 22px 20px 40px; }
+.panel { scroll-margin-top: 400px; }   /* lien direct #fil : la page s'ouvre en haut */
 .js .panel { display: none; } .js .panel.on { display: block; }
 .panel + .panel { margin-top: 40px; } .js .panel + .panel { margin-top: 0; }
 h2 { font-size: 15px; letter-spacing: 2px; margin: 4px 0 6px; text-shadow: var(--glow); }
@@ -1888,7 +1930,9 @@ h4 { font-size: 12px; letter-spacing: 1.5px; margin: 0 0 6px; color: var(--g2); 
 
 /* ——— rapport ——— */
 .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
-.kpi { border: 1px solid var(--line2); background: var(--panel); padding: 10px 12px; border-left-width: 4px; }
+.kpi { display: block; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); padding: 12px 14px; border-left-width: 3px; }
+a.kpi { transition: background .15s, border-color .15s; } a.kpi:hover { background: #082014; text-decoration: none; text-shadow: none; }
+.kpi b { font-variant-numeric: tabular-nums; }
 .kpi b { display: block; font-size: 28px; line-height: 1.1; }
 .kpi span { font-size: 10px; letter-spacing: 1.5px; color: var(--dim); }
 .kpi.n4 { border-left-color: var(--n4); } .kpi.n4 b { color: var(--n4); }
@@ -1896,17 +1940,36 @@ h4 { font-size: 12px; letter-spacing: 1.5px; margin: 0 0 6px; color: var(--g2); 
 .kpi.n2 { border-left-color: var(--n2); }
 .kpi.n1 { border-left-color: var(--n1); } .kpi.n1 b { color: var(--dim); }
 .grid2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; margin-bottom: 12px; }
-.box { border: 1px solid var(--line2); background: rgba(4,17,10,.85); padding: 14px; }
+.box { border: 1px solid var(--line); border-radius: var(--r); background: rgba(4,17,10,.85); padding: 16px; margin-bottom: 12px; min-width: 0; }
+.grid2 .box { margin-bottom: 0; }
 .courte { list-style: none; margin: 0; padding: 0; }
-.courte li { padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+.courte li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 2px 8px; align-items: baseline;
+  padding: 8px 0; border-bottom: 1px solid rgba(13,58,31,.6); font-size: 13px; }
+.courte li[hidden] { display: none; }
+.courte li.vide { display: block; }
+.courte li .src { font-size: 11px; text-align: right; }
+.courte a, .evt h3 a { color: var(--txt); } .courte a:hover, .evt h3 a:hover { color: var(--g); }
+.courte a:visited { color: #9dbfaa; }
+/* colonnes étroites : la source passe sous le titre */
+.doms .courte li, .carte-cote .courte li, .theatre .courte li { grid-template-columns: 34px minmax(0, 1fr); }
+.doms .courte li .src, .carte-cote .courte li .src, .theatre .courte li .src { grid-column: 2; text-align: left; }
+.une { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 12px; margin-bottom: 12px; }
+.une .box { margin: 0; }
+/* dépêches : la hauteur suit celle de l'essentiel, le reste défile */
+.telex { display: flex; flex-direction: column; }
+.telex .courte { flex: 1 1 0; min-height: 300px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+.telex .courte li { grid-template-columns: 44px minmax(0, 1fr); }
+.telex time { color: var(--g); font-size: 12px; font-variant-numeric: tabular-nums; }
+.telex li.n4 time { color: var(--n4); } .telex li.n3 time { color: var(--n3); } .telex li.n1 time { color: var(--dim); }
+.telex .courte li .src { display: block; text-align: left; letter-spacing: .5px; }
 .courte li:last-child { border-bottom: 0; }
-.pill { display: inline-block; font-size: 10px; padding: 0 5px; border: 1px solid currentColor; margin-right: 4px; font-weight: 700; }
+.pill { display: inline-block; font-size: 10px; padding: 0 5px; border: 1px solid currentColor; border-radius: 3px; font-weight: 700; text-align: center; }
 li.n4 .pill { color: var(--n4); } li.n3 .pill { color: var(--n3); } li.n2 .pill { color: var(--n2); } li.n1 .pill { color: var(--n1); }
 .plus { color: var(--n3); font-size: 11px; }
 .src { color: var(--dim); font-size: 12px; }
-.doms { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.doms { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 16px 24px; }
 .bar-row { display: grid; grid-template-columns: minmax(90px, 40%) 1fr 34px; gap: 8px; align-items: center; font-size: 12px; margin: 4px 0; }
-.bar-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-lbl { color: var(--txt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar { width: 100%; height: 8px; }
 .bar-bg { fill: rgba(57,255,122,.07); }
 .bar-fg { fill: var(--g2); }
@@ -1916,39 +1979,42 @@ li.n4 .pill { color: var(--n4); } li.n3 .pill { color: var(--n3); } li.n2 .pill 
 /* ——— fil ——— */
 .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
 input, select, button { font: inherit; font-size: 13px; color: var(--g); background: var(--bg2);
-  border: 1px solid var(--line2); padding: 7px 10px; border-radius: 0; }
+  border: 1px solid var(--line2); padding: 8px 11px; border-radius: var(--r); transition: background .15s, border-color .15s, color .15s; }
 input[type=search] { flex: 1 1 200px; -webkit-appearance: none; appearance: none; }
 input::placeholder { color: var(--faint); }
 button { cursor: pointer; } button:hover { border-color: var(--g); }
 .chk { display: flex; gap: 6px; align-items: center; color: var(--dim); font-size: 13px; }
 .chk input { accent-color: var(--g2); }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
-.chip { font-size: 11px; letter-spacing: 1px; padding: 5px 10px; color: var(--dim); }
+.chip { font-size: 11px; letter-spacing: 1px; padding: 6px 11px; color: var(--dim); }
+.chip.dep { color: var(--txt); border-color: var(--g2); }
 .chip[aria-pressed=true] { background: var(--g); color: #000; border-color: var(--g); }
 
-.evt { display: grid; grid-template-columns: 74px 1fr; border: 1px solid var(--line); border-left-width: 4px;
-  background: rgba(3,10,5,.88); margin-bottom: 8px; }
+.evt { display: grid; grid-template-columns: 74px 1fr; border: 1px solid var(--line); border-left-width: 3px;
+  border-radius: var(--r); background: rgba(3,12,6,.9); margin-bottom: 8px; transition: background .15s; }
+.evt:hover { background: #06180e; }
 .evt.n4 { border-left-color: var(--n4); } .evt.n3 { border-left-color: var(--n3); }
 .evt.n2 { border-left-color: var(--n2); } .evt.n1 { border-left-color: var(--n1); }
-.lvl { padding: 10px 6px; text-align: center; border-right: 1px dashed var(--line); }
+.lvl { padding: 12px 6px; text-align: center; }
 .lvl b { display: block; font-size: 18px; }
 .lvl span { font-size: 9px; letter-spacing: 1px; color: var(--dim); }
 .n4 .lvl b { color: var(--n4); text-shadow: 0 0 6px rgba(255,59,59,.6); }
 .n3 .lvl b { color: var(--n3); } .n1 .lvl b { color: var(--n1); }
-.body { padding: 9px 12px; min-width: 0; }
+.body { padding: 11px 14px 12px 6px; min-width: 0; }
 .meta { font-size: 11px; color: var(--dim); }
 .score { display: inline-block; color: var(--faint); margin-left: 6px; }
 .score summary { cursor: pointer; text-decoration: underline dotted; list-style: none; }
 .score summary::-webkit-details-marker { display: none; }
 .score[open] { display: block; margin: 2px 0 0; color: var(--dim); }
-.essentiel { margin-bottom: 12px; border-left: 4px solid var(--n3); }
+.essentiel { border-top: 2px solid var(--n3); } .telex { border-top: 2px solid var(--g2); }
 .essentiel li { font-size: 14px; }
-.perime { border: 1px solid var(--n3); color: var(--n3); padding: 8px 12px; margin: 0 0 12px; }
+.perime { border: 1px solid var(--n3); border-radius: var(--r); color: var(--n3); padding: 8px 12px; margin: 0 0 12px; }
 .evt h3 { font-size: 15px; letter-spacing: 0; color: var(--g); margin: 3px 0 4px; font-weight: 600; line-height: 1.35; }
-.evt.n1 h3 { color: #9fdcb5; font-weight: 500; }
+.evt.n1 h3 { font-weight: 500; } .evt.n1 h3 a { color: #a9cfb8; }
 .ext { margin: 0 0 6px; color: var(--dim); font-size: 12.5px; }
 .tags { display: flex; gap: 4px; flex-wrap: wrap; }
-.tag { font-size: 10px; letter-spacing: .8px; border: 1px solid var(--line2); padding: 0 6px; color: var(--dim); }
+.tag { font-size: 10px; letter-spacing: .8px; border: 1px solid var(--line2); border-radius: 3px; padding: 1px 6px; color: var(--dim); }
+.tag.dep { color: #000; background: var(--g2); border-color: var(--g2); font-weight: 700; }
 .tag.zone { border-style: dashed; }
 .echos { margin-top: 6px; font-size: 12px; }
 .echos summary { cursor: pointer; color: var(--n3); }
@@ -1978,20 +2044,23 @@ footer { text-align: center; color: var(--faint); font-size: 11px; letter-spacin
   .hud { padding: 12px 14px; }
   .scope { width: 44px; height: 44px; }
   h1 { font-size: 16px; letter-spacing: 2px; }
-  .status { width: 100%; } .status div { flex: 1; min-width: 0; padding: 4px 6px; }
   .status dd { font-size: 12px; }
   main { padding: 14px 12px 30px; }
   .kpis { gap: 5px; } .kpi { padding: 6px 7px; } .kpi b { font-size: 22px; } .kpi span { font-size: 9px; letter-spacing: 0; }
-  .grid2 { grid-template-columns: 1fr; }
+  .grid2, .une { grid-template-columns: minmax(0, 1fr); }
+  .telex .courte { flex: none; max-height: 420px; }
+  .courte li { grid-template-columns: 34px minmax(0, 1fr); } .courte li .src { grid-column: 2; text-align: left; }
+  .chip, .zoom, .per, .eper, .zchip { min-height: 34px; }
   .evt { grid-template-columns: 52px 1fr; }
   .lvl span { display: none; }
   .evt h3 { font-size: 14px; }
   input, select { font-size: 16px; } /* évite le zoom auto de Safari iOS */
-  .tabs a { padding: 11px 9px; letter-spacing: .5px; font-size: 12px; }
+  .tabs { gap: 0; padding: 0 4px; } .tabs a { padding: 13px 9px 11px; letter-spacing: .5px; font-size: 12px; }
   .star { padding: 6px 8px; font-size: 22px; top: 2px; right: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .scope i, .cur { animation: none; }
+  * { transition: none !important; }
 }
 @media print {
   .crt, .scope, .tabs, .filters, .chips { display: none; }
@@ -2006,8 +2075,8 @@ footer { text-align: center; color: var(--faint); font-size: 11px; letter-spacin
 .star:hover { color: var(--g); }
 .star[aria-pressed=true] { color: var(--n3); text-shadow: 0 0 6px rgba(255,176,0,.6); }
 .evt h3, .evt .meta { padding-right: 32px; }
-.tabs a.tabsel { margin-left: auto; color: var(--n3); border-left: 1px solid var(--line); border-right: 0; }
-.tabs a.tabsel.on { background: var(--n3); color: #000; }
+.tabs a.tabsel { margin-left: auto; color: var(--n3); }
+.tabs a.tabsel.on { border-bottom-color: var(--n3); text-shadow: none; }
 #toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px);
   background: var(--panel); color: var(--g); border: 1px solid var(--g2); padding: 8px 14px; font-size: 13px;
   opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 60; box-shadow: var(--glow); }
@@ -2026,6 +2095,7 @@ footer { text-align: center; color: var(--faint); font-size: 11px; letter-spacin
 @media print {
   .seltools, .selactions, .recue, .star, #toast, footer { display: none !important; }
   .evt { break-inside: avoid; border-color: #999; background: #fff; }
+  .courte a, .status dd, .bar-lbl, .kpi b,
   .evt h3, .evt h3 a, .lvl b, .meta, .src, .ext, .tag, h1, h2 { color: #000 !important; text-shadow: none !important; }
   .hud { border: 0; }
   .js .panel { display: block; }
@@ -2035,11 +2105,16 @@ footer { text-align: center; color: var(--faint); font-size: 11px; letter-spacin
 .carte-box { margin-bottom: 12px; }
 .carte-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
 .carte-head h3 { margin: 0; }
+@media (min-width: 1100px) {   /* grand écran : la liste de la zone tient à côté de la carte */
+  .carte-corps { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 16px; }
+  .carte-cote { display: flex; flex-direction: column; min-height: 0; }
+  .carte-cote .zlists { flex: 1 1 0; min-height: 160px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+}
 .pers { display: flex; gap: 4px; }
 .per { font-size: 11px; padding: 4px 9px; letter-spacing: 1px; color: var(--dim); }
 .per[aria-pressed=true] { background: var(--g); color: #000; border-color: var(--g); }
 .carte { display: block; width: 100%; height: auto; background: #000;
-  border: 1px solid var(--line); }
+  border: 1px solid var(--line); border-radius: var(--r); }
 .carte .grid { fill: none; stroke: var(--line); stroke-width: .6; vector-effect: non-scaling-stroke; }
 .carte .grid.eq { stroke-dasharray: 4 4; stroke: var(--line2); }
 .carte .ocean { fill: #020c06; }
@@ -2080,7 +2155,7 @@ footer { text-align: center; color: var(--faint); font-size: 11px; letter-spacin
 .concord-t { margin: 6px 0 0; font-size: 12px; color: var(--dim); } .concord { margin: 2px 0 0; padding-left: 18px; font-size: 12px; }
 .detzone { display: block; margin-top: 6px; font-size: 11px; color: var(--dim); } .detzone[hidden] { display: none; }
 .detzone .note { display: block; width: 100%; margin-top: 3px; }
-.verrou { max-width: 380px; margin: 18vh auto 0; padding: 0 16px; } .verrou input[type=password], .verrou button { width: 100%; margin-bottom: 10px; }
+.verrou { max-width: 380px; margin: 0 auto; padding: 18vh 16px 0; } .verrou input[type=password], .verrou button { width: 100%; margin-bottom: 10px; }
 .verrou .chk { margin-bottom: 12px; } .verrou .faux { color: var(--n4); }
 .commentaire { margin: 6px 0 0; padding: 6px 8px; font-size: 12.5px; color: #ffd27a; border-left: 2px solid var(--n3);
   background: rgba(255,176,0,.06); white-space: pre-wrap; }
@@ -2090,15 +2165,15 @@ footer { text-align: center; color: var(--faint); font-size: 11px; letter-spacin
 @media print { .brieftools, .briefpied { display: none !important; } .commentaire { color: #000; background: #f4f4f4; } }
 
 /* ——— Zones FR ——— */
-.tabs a.tabz { color: #7fb8ff; }
-.tabs a.tabz.on { background: #7fb8ff; color: #000; }
-.tag.fr { border-color: #7fb8ff; color: #7fb8ff; font-weight: 700; }
+.tabs a.tabz { color: var(--fr); }
+.tabs a.tabz.on { background: var(--fr); color: #000; }
+.tag.fr { border-color: var(--fr); color: var(--fr); font-weight: 700; }
 .tag.corr { border-color: var(--g); color: var(--g); font-weight: 700; }
 .tag.loc { border-style: dotted; }
 .kpis.groupes { grid-template-columns: repeat(5, 1fr); }
 .kpi small { display: block; font-size: 10px; color: var(--faint); margin-top: 2px; }
-.kpi.g { border-left-color: #7fb8ff; } .kpi.g b { color: #7fb8ff; }
-.chk.fr { color: #7fb8ff; }
+.kpi.g { border-left-color: var(--fr); } .kpi.g b { color: var(--fr); }
+.chk.fr { color: var(--fr); }
 @media (max-width: 360px) { .tabs .tl { display: none; } }
 @media (max-width: 760px) {
   .kpis.groupes { grid-template-columns: repeat(2, 1fr); }
@@ -2107,7 +2182,7 @@ footer { text-align: center; color: var(--faint); font-size: 11px; letter-spacin
 .tag.num { border-color: var(--n3); color: var(--n3); font-weight: 700; }
 .tag.typ { border-style: dashed; }
 .numc { font-size: 10px; color: var(--n3); border: 1px solid var(--n3); padding: 0 4px; white-space: nowrap; }
-.frc { font-size: 10px; color: #7fb8ff; border: 1px solid #7fb8ff; padding: 0 4px; white-space: nowrap; }
+.frc { font-size: 10px; color: var(--fr); border: 1px solid var(--fr); padding: 0 4px; white-space: nowrap; }
 table.situ td a { color: var(--g); text-decoration: none; font-weight: 700; }
 table.situ td.hot { color: var(--n3); font-weight: 700; }
 table.situ td.typs { color: var(--dim); font-size: 11px; }
@@ -2116,12 +2191,12 @@ td.tend.up { color: var(--n4); } td.tend.down { color: var(--g2); } td.tend.eq {
 .kpis.chiffres { grid-template-columns: repeat(4, 1fr); margin-bottom: 6px; }
 .kpis.chiffres .kpi { border-left-color: var(--n3); }
 .theatres { display: grid; gap: 6px; margin-bottom: 18px; }
-details.theatre { border: 1px solid var(--line2); background: var(--panel); padding: 8px 12px; }
+details.theatre { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); padding: 8px 12px; }
 details.theatre summary { cursor: pointer; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 details.theatre summary b { color: var(--g); letter-spacing: 1px; }
 details.theatre .cnt { color: var(--dim); font-size: 11px; }
 details.theatre .disp { font-size: 12px; color: var(--dim); margin: 8px 0; }
-details.theatre .disp b, details.theatre .sects > b { color: #7fb8ff; font-size: 10px; letter-spacing: 1.5px; margin-right: 6px; }
+details.theatre .disp b, details.theatre .sects > b { color: var(--fr); font-size: 10px; letter-spacing: 1.5px; margin-right: 6px; }
 .sects { margin: 6px 0; line-height: 2; }
 .sect { font-size: 11px; border: 1px solid var(--line); padding: 1px 6px; margin-right: 4px; color: var(--faint); white-space: nowrap; }
 .sect.on { color: var(--g); border-color: var(--line2); }
@@ -2141,33 +2216,34 @@ details.theatre .disp b, details.theatre .sects > b { color: #7fb8ff; font-size:
 .carte .land, .carte .sea { vector-effect: non-scaling-stroke; }
 .dot { cursor: pointer; outline: none; stroke: #000; stroke-width: .8; vector-effect: non-scaling-stroke; fill-opacity: .9; }
 .dot.n4 { fill: var(--n4); } .dot.n3 { fill: var(--n3); } .dot.n2 { fill: var(--n2); } .dot.n1 { fill: var(--dim); }
-.dot.fr { stroke: #7fb8ff; stroke-width: 2; }
+.dot.fr { stroke: var(--fr); stroke-width: 2; }
 .dot:hover, .dot:focus, .dot.actif { stroke: #fff; stroke-width: 2.5; fill-opacity: 1; }
 .dot.off, .slbl.off { display: none; }
 .slbl { display: none; fill: var(--g); font-family: var(--mono); paint-order: stroke; stroke: #000; stroke-width: 2px;
   vector-effect: non-scaling-stroke; pointer-events: none; }
 .zoomed .slbl { display: inline; } .zoomed .slbl.off { display: none; }
 #evtyp { max-width: 100%; }
+#evsvg { max-height: 72vh; }
 .evtools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0 4px; }
-.lg.fr { color: #7fb8ff; }
+.lg.fr { color: var(--fr); }
 .evlist li.actif { background: rgba(57,255,122,.10); outline: 1px solid var(--line2); }
-.evlist .sname { color: #7fb8ff; font-size: 11px; letter-spacing: .5px; }
+.evlist .sname { color: var(--fr); font-size: 11px; letter-spacing: .5px; }
 .evlist .thn { font-size: 10px; color: var(--dim); letter-spacing: 1px; margin-right: 4px; }
 .sects { overflow-wrap: anywhere; }
 #situation, #theatres, #fil-h { scroll-margin-top: 56px; }
 /* ——— bascule veille globale / intérêts français ——— */
 select { max-width: 100%; min-width: 0; }
 #evfil { margin: 0 0 8px; }
-.sites { display: flex; border-bottom: 1px solid var(--line2); background: #000; }
+.sites { display: flex; border-bottom: 1px solid var(--line); background: #000; }
 .sites a { flex: 1; text-align: center; padding: 9px 6px; font-size: 12px; letter-spacing: 2px; color: var(--dim);
   border-right: 1px solid var(--line); white-space: nowrap; }
 .sites a:last-child { border-right: 0; }
-.sites a.on { color: var(--g); background: var(--panel); box-shadow: inset 0 -3px 0 var(--g); text-shadow: var(--glow); }
+.sites a.on { color: var(--g); background: var(--panel); box-shadow: inset 0 -2px 0 var(--g); }
 .sites a:hover { text-decoration: none; color: var(--g); }
 @media (max-width: 360px) { .sites a { letter-spacing: .5px; font-size: 11px; } }
 @media (max-width: 760px) {
-  .status { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
-  .status div { min-width: 0; padding: 4px 6px; }
+  .status { width: 100%; }
+  .status div { flex: 1 1 30%; min-width: 0; padding: 6px 8px; }
   .status dt { letter-spacing: .5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .status dd { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .indic .ilib { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2175,7 +2251,7 @@ select { max-width: 100%; min-width: 0; }
 '''
 
 APP_JS = r'''/* VEILLE STRATÉGIQUE — interactions (onglets, filtres, articles lus, sélection).
-   Aucune requête réseau : tout reste dans le navigateur. */
+   Seule requête réseau : le fond de carte du site (fond-carte.json). Tout le reste demeure dans le navigateur. */
 (function () {
   "use strict";
   document.documentElement.classList.add("js");
@@ -2267,6 +2343,20 @@ APP_JS = r'''/* VEILLE STRATÉGIQUE — interactions (onglets, filtres, articles
 
   /* ══════════════════════ PAGE VEILLE ══════════════════════ */
 
+  /* ——— fond de carte détaillé : chargé à part, puis gardé en cache par le navigateur ——— */
+  (function () {
+    var g = $(".fond[data-fond]"); if (!g || !window.fetch) return;
+    fetch(g.getAttribute("data-fond")).then(function (r) { if (!r.ok) throw r.status; return r.json(); }).then(function (f) {
+      $$(".fond").forEach(function (x) {          // y compris la copie faite pour la vue Pacifique
+        x.textContent = "";
+        [["land", f.terres], ["borders", f.frontieres]].forEach(function (c) {
+          var p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          p.setAttribute("class", c[0]); p.setAttribute("d", c[1]); x.appendChild(p);
+        });
+      });
+    }).catch(function () { /* fond simplifié conservé */ });
+  })();
+
   /* ——— onglets (page veille) ; la page Zones FR n'a qu'un panneau ——— */
   var tabs = $$(".tabs a[data-tab]");
   if (!tabs.length) $$(".panel").forEach(function (p) { p.classList.add("on"); });
@@ -2301,6 +2391,8 @@ APP_JS = r'''/* VEILLE STRATÉGIQUE — interactions (onglets, filtres, articles
     function mot(cls, txt) { var x = document.createElement("span"); x.className = cls; x.textContent = txt; li.appendChild(x); li.appendChild(document.createTextNode(" ")); }
     li.className = "n" + n; li.setAttribute("data-i", id);
     mot("pill", "N" + n);
+    var corps = document.createElement("span"); corps.className = "lt"; li.appendChild(corps);
+    var li0 = li; li = corps;      // titre et badges dans la colonne centrale
     if (secteur) mot("sname", secteur);
     lien.addEventListener("click", function () { markRead(el); });
     li.appendChild(lien); li.appendChild(document.createTextNode(" "));
@@ -2308,7 +2400,8 @@ APP_JS = r'''/* VEILLE STRATÉGIQUE — interactions (onglets, filtres, articles
     if (ec) mot("plus", "+" + ec);
     (el.getAttribute("data-c") || "").split("|").forEach(function (c) { if (c) mot("numc", c); });
     if (el.getAttribute("data-ffr")) mot("frc", "FORCES FR");
-    mot("src", "· " + el.querySelector(".meta .src").textContent + " · " + el.querySelector("time").textContent);
+    li = li0;
+    mot("src", el.querySelector(".meta .src").textContent + " · " + el.querySelector("time").textContent);
     return li;
   }
 
@@ -2591,6 +2684,17 @@ APP_JS = r'''/* VEILLE STRATÉGIQUE — interactions (onglets, filtres, articles
   q.addEventListener("input", function () { clearTimeout(attente); attente = setTimeout(apply, 150); });   // après la frappe
   [lvl, per, unread, direct, typ].forEach(function (el) {
     if (el) el.addEventListener("change", apply);
+  });
+  /* compteurs de niveau du rapport → fil filtré ; touche « / » → recherche */
+  $$(".kpi[data-lvl]").forEach(function (k) {
+    k.addEventListener("click", function (e) {
+      e.preventDefault(); lvl.value = k.getAttribute("data-lvl"); per.value = "24"; apply();
+      history.replaceState(null, "", "#fil"); show("fil"); window.scrollTo(0, 0);
+    });
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+    e.preventDefault(); if (tabs.length) { history.replaceState(null, "", "#fil"); show("fil"); } q.focus();
   });
   $("#filters").addEventListener("submit", function (e) { e.preventDefault(); });
   $("#allread").addEventListener("click", function () {
@@ -3288,11 +3392,16 @@ def charger_fond(cfg: dict, fichier: Path | None = None) -> dict:
         return {}
 
 
+def version_fond() -> str:
+    return hashlib.sha1((FOND["terres"] + FOND["frontieres"]).encode()).hexdigest()[:10]
+
+
 def fond_svg() -> str:
-    if FOND.get("terres"):
-        return (f'<path class="land" d="{FOND["terres"]}"/>'
-                f'<path class="borders" d="{FOND["frontieres"]}"/>')
-    return f'<path class="land" d="{_path(TERRES)}"/><path class="sea" d="{_path(MERS)}"/>'
+    """Contours simplifiés dans la page ; le fond détaillé (fond-carte.json, mis en cache par le navigateur
+    et commun aux deux onglets) les remplace dès qu'il est chargé — voir app.js."""
+    detail = f' data-fond="fond-carte.json?v={version_fond()}"' if FOND.get("terres") else ""
+    return (f'<g class="fond"{detail}><path class="land" d="{_path(TERRES)}"/>'
+            f'<path class="sea" d="{_path(MERS)}"/></g>')
 
 
 
@@ -3383,14 +3492,17 @@ def carte_html(cfg, evts, an, tz, now, positions=None, zones_de=None, titre="CAR
                       for c, _, t in periodes)
     return f"""<div class="box carte-box">
   <div class="carte-head"><h3>{esc(titre)}</h3><div class="pers">{boutons}</div></div>
+  <div class="carte-corps"><div>
   <svg class="carte" viewBox="0 0 {CARTE_W} {CARTE_H}" role="img" aria-label="Carte du monde des zones citées">
     {svg_fond_carte("clip-veille")}
     {"".join(couches)}
   </svg>
   <p class="legende"><span class="lg n4">●</span> N4 <span class="lg n3">●</span> N3 <span class="lg n2">●</span> N2 <span class="lg n1">●</span> N1
    · taille = nombre d'événements · touche une zone pour voir ses événements</p>
+  </div><div class="carte-cote">
   {"".join(puces)}
-  <div class="zlists">{"".join(listes)}</div>
+  <div class="zlists" tabindex="0" aria-label="Événements de la zone">{"".join(listes)}</div>
+  </div></div>
 </div>"""
 
 
@@ -3436,6 +3548,7 @@ def main():
         s = sources_cfg.get(a.source, {})
         a.local, a.zones_seul = bool(s.get("local")), bool(s.get("zones_fr_seulement"))
         a.territoire = s.get("territoire", "")
+        a.agence = bool(s.get("agence"))
 
     an = Analyseur(cfg)
     an.preparer_influence(cfg)
