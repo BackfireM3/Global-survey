@@ -9,7 +9,7 @@
   /* carte (lue par app.js) : mer, paliers de profondeur p1 à p4, terres, traits */
   --c-mer: #101815; --c-p1: #0e1512; --c-p2: #0c120f; --c-p3: #0a0f0d; --c-p4: #070a09;
   --c-terre: #1d2622; --c-glace: #2a3631; --c-eau: #0f1613; --c-fleuve: #15201b; --c-ville: #4d6458;
-  --c-cote: #4fa678; --c-halo: #37a06c; --c-front: #43584e; --c-grille: #17271f;
+  --c-cote: #587a69; --c-halo: #2f5443; --c-front: #4a5b53; --c-grille: #16201b;
   --c-pays: #a3b3ab; --c-capitale: #74897f; --c-nommer: #090c0b;
 }
 * { box-sizing: border-box; min-width: 0; }

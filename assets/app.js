@@ -170,7 +170,7 @@
       cx.fillStyle = T.mer; cx.fill(p.cadre); cx.clip(p.cadre);
       ["p1", "p2", "p3", "p4"].forEach(function (c) { cx.fillStyle = T[c]; cx.fill(p[c], "evenodd"); });
       trait(T.grille, .6); cx.stroke(p.grille);
-      [[10, .05], [5.5, .1], [2.6, .2]].forEach(function (q) { trait(T.halo, q[0], q[1]); cx.stroke(p.terre); });
+      [[7, .06], [3.4, .14]].forEach(function (q) { trait(T.halo, q[0], q[1]); cx.stroke(p.terre); });
       cx.globalAlpha = 1; cx.fillStyle = T.terre; cx.fill(p.terre, "evenodd");
       cx.fillStyle = T.glace; cx.fill(p.glace, "evenodd");
       if (z > 1.8) { cx.globalAlpha = .6; cx.fillStyle = T.ville; cx.fill(p.villes, "evenodd"); }
