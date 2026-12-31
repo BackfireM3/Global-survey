@@ -12,7 +12,8 @@ titre_fr = "INTÉRÊTS FRANÇAIS — THÉÂTRES D'INTÉRÊT DES ARMÉES"
 sous_titre = "Géopolitique · Conflits · Armées · Renseignement — sources ouvertes"
 fuseau = "Europe/Paris"
 # Heures de génération (doivent correspondre au cron du workflow).
-horaires = ["02:30", "06:30", "10:30", "14:30", "18:30", "22:30"]
+horaires = ["00:30", "02:30", "04:30", "06:30", "08:30", "10:30",
+            "12:30", "14:30", "16:30", "18:30", "20:30", "22:30"]
 jours_conserves = 7          # profondeur du fil (jours)
 max_articles_par_source = 40
 verrou = true                # board chiffré (secret GitHub VEILLE_MDP) ; seuls les briefings partagés sont lisibles

@@ -2,7 +2,7 @@ name: Veille stratégique
 
 on:
   schedule:
-    - cron: "30 2,6,10,14,18,22 * * *"
+    - cron: "30 */2 * * *"   # toutes les 2 h ; à garder identique à « horaires » dans config.toml
       timezone: "Europe/Paris"
   workflow_dispatch:
   push:
@@ -31,7 +31,9 @@ jobs:
           python3 --version
           ARCHIVE=""
           H=$(TZ=Europe/Paris date +%-H)
-          if [ "${{ github.event_name }}" = "schedule" ] && [ "$H" -ge 6 ] && [ "$H" -lt 10 ]; then
+          # Un seul rapport par jour : le premier passage entre 6 h et 10 h l'écrit, les suivants le laissent tel quel
+          RAPPORT="rapports/$(TZ=Europe/Paris date +%F).json"
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$H" -ge 6 ] && [ "$H" -lt 10 ] && [ ! -e "$RAPPORT" ]; then
             ARCHIVE="--archive"
           fi
           echo "ARCHIVE=$ARCHIVE" >> "$GITHUB_ENV"
