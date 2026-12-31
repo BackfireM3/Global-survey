@@ -35,10 +35,10 @@
   }
   updateCount();
 
-  /* ——— page périmée : la génération automatique a lieu toutes les 4 h ——— */
+  /* ——— page périmée : la génération automatique a lieu toutes les 2 h ——— */
   (function () {
     var gen = +document.body.getAttribute("data-gen"), h = gen ? (Date.now() / 1000 - gen) / 3600 : 0;
-    if (h < 6) return;
+    if (h < 4) return;
     var b = document.createElement("p"); b.className = "perime"; b.setAttribute("role", "status");
     b.textContent = "Données vieilles de " + Math.floor(h) + " h : la mise à jour automatique a du retard.";
     var m = document.querySelector("main"); m.parentNode.insertBefore(b, m);

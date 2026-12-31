@@ -43,7 +43,7 @@ PUBLIC = ROOT / "public"
 ASSETS = ROOT / "assets"
 RAPPORTS = ROOT / "rapports"
 
-USER_AGENT = "Mozilla/5.0 (compatible; VeilleStrategique/1.1; lecteur RSS personnel, 6 passages/jour)"
+USER_AGENT = "Mozilla/5.0 (compatible; VeilleStrategique/1.1; lecteur RSS personnel, 12 passages/jour)"
 TIMEOUT = 20
 MAX_BYTES = 5 * 1024 * 1024
 ZONES_GENERIQUES = {"France", "États-Unis", "Union européenne"}  # trop larges pour juger la pertinence
